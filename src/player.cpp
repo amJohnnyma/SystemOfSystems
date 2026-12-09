@@ -257,10 +257,7 @@ std::vector<AttackHitBoxBounds> Player::getAttackHitboxBounds(const ItemRegistry
         item->second.actions[active_attack_.action_index];
     if (action.hitbox_frame_count == 0) return bounds;
 
-    const int frame = std::clamp(
-        static_cast<int>(animationProgress * action.hitbox_frame_count),
-        0, static_cast<int>(action.hitbox_frame_count) - 1
-    );
+    const int frame = currentHitboxFrame(action);
 
     for (const ItemHitboxFrame& box : action.hitbox_frames) {
         if (box.frame != static_cast<uint32_t>(frame)) continue;
@@ -293,6 +290,32 @@ std::vector<AttackHitBoxBounds> Player::getAttackHitboxBounds(const ItemRegistry
         });
     }
     return bounds;
+}
+
+int Player::currentHitboxFrame(const ItemAction& action) const
+{
+    if (action.hitbox_frame_count == 0) return -1;
+    return std::clamp(
+        static_cast<int>(animationProgress * action.hitbox_frame_count),
+        0, static_cast<int>(action.hitbox_frame_count) - 1
+    );
+}
+
+std::vector<AttackHitBoxBounds> Player::consumeAttackHitboxBounds(const ItemRegistry& registry)
+{
+    if (!active_attack_.active) return {};
+    const auto item = registry.find(active_attack_.item_id);
+    if (item == registry.end() ||
+        active_attack_.action_index >= item->second.actions.size())
+        return {};
+
+    const ItemAction& action = item->second.actions[active_attack_.action_index];
+    const int frame = currentHitboxFrame(action);
+    if (frame < 0 || frame == last_applied_hitbox_frame_) return {};
+
+    last_applied_hitbox_frame_ = frame;
+
+    return getAttackHitboxBounds(registry);
 }
 
 void Player::initializeInventory(const ItemRegistry& registry)

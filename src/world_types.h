@@ -80,10 +80,10 @@ struct AttackHitboxData
 };
 struct AttackHitBoxBounds
 {
-    Vec2 bottomLeft;
-    Vec2 topRight;
-    Vec2 center;
-    Vec2 size;
+    Vec2 bottomLeft = {-1,-1};
+    Vec2 topRight = {-1,-1};
+    Vec2 center = {-1,-1};
+    Vec2 size = {-1,-1};
     float angle_deg = 0.0f;
 };
 struct PlayerSpriteSettings

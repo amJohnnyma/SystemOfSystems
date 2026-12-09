@@ -90,7 +90,7 @@ var player_visual_pivot: Vector2 = Vector2(0.5, 0.0)
 
 
 func _ready() -> void:
-	#Engine.max_fps = 60
+	Engine.max_fps = 60
 	# Create and configure Camera2D
 	camera = Camera2D.new()
 	add_child(camera)

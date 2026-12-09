@@ -13,6 +13,7 @@
 #include <utility>
 #include <fstream>
 #include <iomanip>
+#include <vector>
 #include "game_settings.h"
 #include "terrain_generator.h"
 #include "item_registry_loader.h"
@@ -721,12 +722,16 @@ uint32_t WorldGrid::tick(double deltaTime)
     */
 
     //temporary test for deleting blocks on player attack hitboxes
-    for (const AttackHitBoxBounds& box : player.getAttackHitboxBounds(item_registry_))
+    // This should only happen if the player has hitbox bounds
+    const std::vector<AttackHitBoxBounds>& boxes = player.consumeAttackHitboxBounds(item_registry_);
+    if (boxes.size() <= 0) return active_flags;
+
+    for (const AttackHitBoxBounds& box : boxes)
     {
+        if (box.bottomLeft == box.topRight) continue;
         const float center_x = (box.bottomLeft.x + box.topRight.x) * 0.5f;
         const float center_y = (box.bottomLeft.y + box.topRight.y) * 0.5f;
         const float radius = box.bottomLeft.y - box.topRight.y; // hitbox height
-
         set_density(
                 static_cast<int>(std::floor(center_x)),
                 static_cast<int>(std::floor(center_y)),

@@ -40,6 +40,17 @@ struct Vec2
                 );
     }
 
+    inline bool operator==(const Vec2& rhs) const
+    {
+        const float epsilon = 0.0001f;
+        return std::abs(x - rhs.x) <= epsilon && std::abs(y - rhs.y) <= epsilon;
+    }
+
+    inline bool operator!=(const Vec2& rhs) const
+    {
+        return !(*this == rhs);
+    }
+
     inline float length_squared() const {return x * x + y * y;}
     inline float length() const {return std::sqrt(length_squared());}
 

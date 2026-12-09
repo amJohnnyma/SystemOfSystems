@@ -39,6 +39,8 @@ private:
     ItemUseState active_attack_;
     float active_attack_duration_ = 0.0f;
 
+    int last_applied_hitbox_frame_ = 1;
+
 
 
     // Future:
@@ -95,6 +97,7 @@ std::size_t getMemoryUsage() const;
 
         state_ = new_state;
         animationProgress = 0.0;
+        last_applied_hitbox_frame_ = -1;
 
         auto it = ps.sprites.find(state_);
 
@@ -111,7 +114,9 @@ std::size_t getMemoryUsage() const;
     const ItemAnimation* getActiveAttackAnimation(const ItemRegistry& registry) const;
 
     std::vector<AttackHitBoxBounds> getAttackHitboxBounds(const ItemRegistry& registry) const;
+    std::vector<AttackHitBoxBounds> consumeAttackHitboxBounds(const ItemRegistry& registry);
     const bool hasAttackHitboxBounds(const ItemRegistry& registry) const {return !getAttackHitboxBounds(registry).empty();}
+    int currentHitboxFrame(const ItemAction& action) const;
 
     
 };
