@@ -2,6 +2,10 @@
 #define MATH_TYPES_H
 
 #include <cmath>
+#include <iostream>
+#include <vector>
+#include <unordered_map>
+#include <cstdint>
 
 struct Vec2
 {
@@ -76,5 +80,35 @@ struct IntVec2
 
     inline bool operator==(const IntVec2& rhs) const {return x == rhs.x && y == rhs.y;}
 };
+
+struct Coord
+{
+    int x = 0;
+    int y = 0;
+    int level = 0;   // 0 = finest; only needed if buckets nest (see below)
+
+    bool operator==(const Coord& o) const noexcept
+    {
+        return x == o.x && y == o.y && level == o.level;
+    }
+};
+
+struct CoordHash
+{
+    size_t operator()(const Coord& c) const noexcept
+    {
+        uint64_t h = (static_cast<uint64_t>(static_cast<uint32_t>(c.x)) << 32) |
+                      static_cast<uint32_t>(c.y);
+        h ^= static_cast<uint64_t>(c.level) * 0x9e3779b97f4a7c15ULL;
+        h ^= h >> 30; h *= 0xbf58476d1ce4e5b9ULL;
+        h ^= h >> 27; h *= 0x94d049bb133111ebULL;
+        h ^= h >> 31;
+        return static_cast<size_t>(h);
+    }
+};
+
+
+
+
 
 #endif

@@ -2,7 +2,7 @@
         WORLD GRID MEMORY REPORT
 ============================================
 
-Inline WorldGrid object: 960 bytes
+Inline WorldGrid object: 1072 bytes
 
 world_cells_ heap                          928168 bytes         0.885 MiB
 placed_cells_ heap                         928168 bytes         0.885 MiB
@@ -19,7 +19,7 @@ tick_entities_ heap                            32 bytes         0.000 MiB
 player nested heap                            915 bytes         0.001 MiB
 
 ============================================
-ESTIMATED ACCOUNTED MEMORY: 10714440 bytes (10.218 MiB)
+ESTIMATED ACCOUNTED MEMORY: 10714552 bytes (10.218 MiB)
 ============================================
 
 CONTAINER COUNTS

@@ -27,6 +27,21 @@ namespace TickFlags {
     constexpr uint32_t ENTITY_BUCKET_UPDATE = 1 << 4;// 8
 }
 
+struct BucketEntry { uint32_t id; float min_x, min_y, max_x, max_y; };  // bounds cached, so no entities_ lookups
+
+struct Bucket
+{
+    std::vector<BucketEntry> entities;
+    bool split = false;          // true if any entities were pushed down to children
+    uint32_t last_used = 0;      // for pruning
+};
+
+
+
+
+
+
+
 class WorldGrid
 {
     private:
@@ -58,6 +73,19 @@ class WorldGrid
         std::unordered_map<uint32_t, Entity> entities_ = {};
         std::vector<uint32_t> tick_entities_;
 
+
+
+        static constexpr float  BASE_CELL         = 8.f;   // level 0 cell size (finest)
+        static constexpr int    MAX_BUCKET_LEVEL  = 5;     // root cell = 8 * 2^5 = 256
+        static constexpr size_t MAX_PER_BUCKET    = 16;    // split threshold
+        static constexpr uint32_t PRUNE_INTERVAL  = 256;   // ticks
+
+        std::unordered_map<Coord, Bucket, CoordHash> buckets_;
+        std::vector<Coord> split_stack_;                   // scratch, keeps capacity
+        mutable std::vector<Coord> query_stack_;           // scratch for queries
+        uint32_t bucket_tick_ = 0;
+        bool buckets_active_ = false;
+
         int required_entities_for_buckets = 200;// only start creating buckets once there are 200 entities
 
 
@@ -67,11 +95,11 @@ class WorldGrid
 
 
         Player player;
-        
+
         ItemRegistry item_registry_;
 
 
-        
+
 
 
 
@@ -82,10 +110,28 @@ class WorldGrid
         // bool = happened : error
         bool set_cell(int x, int y, uint16_t type_id, uint8_t density, uint8_t state_flags);
 
-        void rebuild_entity_buckets() const;
-        void add_entity_to_bucket(uint32_t ID, Entity e) const;
 
-        
+        static Coord coord_for(const Vec2& p, int level = 0)
+        {
+            const float size = BASE_CELL* static_cast<float>(1 << level);
+            return { static_cast<int>(std::floor(p.x / size)),
+                static_cast<int>(std::floor(p.y / size)),
+                level };
+        }
+
+        static void bounds_of(const Coord& c, Vec2& bl, Vec2& tr)
+        {
+            const float size = BASE_CELL* static_cast<float>(1 << c.level);
+            bl = { c.x * size, c.y * size };
+            tr = { bl.x + size, bl.y + size };
+        }
+
+        void rebuild_entity_buckets();
+
+        void query_entities_in_rect(const Vec2& min, const Vec2& max, std::vector<uint32_t>& out) const;
+
+
+
 
         void flag_dirty_chunk(int cx, int cy);
         std::array<int, 2> get_chunk_coords(int x, int y);
@@ -104,14 +150,14 @@ class WorldGrid
         }
 
 
-        
+
     public:
         void init(
-            int x_size,
-            int y_size,
-            int g_size,
-            float threshold
-        );
+                int x_size,
+                int y_size,
+                int g_size,
+                float threshold
+                );
         WorldGrid();
         ~WorldGrid();
 
@@ -135,7 +181,7 @@ class WorldGrid
         ThreadPool& get_thread_pool() { return *pool_; }
 
         uint32_t tick(double deltaTime); // Each frame update function
-                                     //
+                                         //
         void placeStructure(int bl_x, int bl_y, int structureID);
         void placeEntity(int bl_x, int bl_y, int entityID);
 
@@ -156,7 +202,7 @@ class WorldGrid
         void updatePlayerPosition(float x, float y) {
             //player.setPosition(x,y);
         }
-        
+
         const Vec2& getPlayerPosition() const {
             return player.getPosition();
         }

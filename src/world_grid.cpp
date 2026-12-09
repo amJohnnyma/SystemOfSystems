@@ -743,24 +743,158 @@ uint32_t WorldGrid::tick(double deltaTime)
         active_flags |= TickFlags::MESH_UPDATE;
     }
     rebuild_entity_buckets();
-    // temp check for debug purposes
-    if (entities_.size() < required_entities_for_buckets)
-    {
-        active_flags |= TickFlags::ENTITY_BUCKET_UPDATE;
-    }
+    if (buckets_active_) active_flags |= TickFlags::ENTITY_BUCKET_UPDATE;
     return active_flags;
 
 }
 
-void WorldGrid::rebuild_entity_buckets() const 
+
+void WorldGrid::rebuild_entity_buckets()
 {
     if (entities_.size() < required_entities_for_buckets)
     {
+        if (buckets_active_) { buckets_.clear(); buckets_active_ = false; }
+        return;   // callers fall back to a linear scan
+    }
+
+    ++bucket_tick_;
+
+    // Clear contents but keep the nodes and vector capacity (avoids reallocating every tick)
+    for (auto& [coord, b] : buckets_)
+    {
+        b.entities.clear();
+        b.split = false;
+    }
+
+    split_stack_.clear();
+
+    // Phase 1: put every entity into the root-level cells it overlaps
+    for (const auto& [id, ent] : entities_)
+    {
+        const EntityBounds bd = ent.getBounds();
+        const BucketEntry entry{ id, bd.min_x, bd.min_y, bd.max_x, bd.max_y };
+
+        const Coord lo = coord_for({bd.min_x, bd.min_y}, MAX_BUCKET_LEVEL);
+        const Coord hi = coord_for({bd.max_x, bd.max_y}, MAX_BUCKET_LEVEL);
+
+        for (int y = lo.y; y <= hi.y; ++y)
+            for (int x = lo.x; x <= hi.x; ++x)
+            {
+                const Coord c{ x, y, MAX_BUCKET_LEVEL };
+                Bucket& b = buckets_[c];
+                b.last_used = bucket_tick_;
+                b.entities.push_back(entry);
+
+                // queue exactly once, at the moment it becomes overfull
+                if (b.entities.size() == MAX_PER_BUCKET + 1)
+                    split_stack_.push_back(c);
+            }
+    }
+
+    // Phase 2: subdivide overfull buckets, pushing entities that fit entirely into one child downward
+    while (!split_stack_.empty())
+    {
+        const Coord c = split_stack_.back();
+        split_stack_.pop_back();
+        if (c.level == 0) continue;                       // finest level never splits
+
+        // References into unordered_map stay valid when other elements are inserted
+        Bucket& parent = buckets_.find(c)->second;
+        const int child_level = c.level - 1;
+
+        size_t keep = 0;
+        bool moved = false;
+
+        for (size_t i = 0; i < parent.entities.size(); ++i)
+        {
+            const BucketEntry& e = parent.entities[i];
+            const Coord lo = coord_for({e.min_x, e.min_y}, child_level);
+            const Coord hi = coord_for({e.max_x, e.max_y}, child_level);
+
+            if (lo.x == hi.x && lo.y == hi.y)             // fits in exactly one child
+            {
+                Bucket& child = buckets_[lo];
+                child.last_used = bucket_tick_;
+                child.entities.push_back(e);
+                if (child.entities.size() == MAX_PER_BUCKET + 1)
+                    split_stack_.push_back(lo);
+                moved = true;
+            }
+            else
+            {
+                parent.entities[keep++] = e;              // straddles a boundary: stays here
+            }
+        }
+
+        parent.entities.resize(keep);
+        parent.split = moved;
+    }
+
+    // Periodically drop buckets nobody touched this tick, so the map doesn't grow forever
+    if (bucket_tick_ % PRUNE_INTERVAL == 0)
+    {
+        for (auto it = buckets_.begin(); it != buckets_.end(); )
+            it = (it->second.last_used != bucket_tick_) ? buckets_.erase(it) : std::next(it);
+    }
+
+    buckets_active_ = true;
+}
+void WorldGrid::query_entities_in_rect(const Vec2& min, const Vec2& max,
+                                       std::vector<uint32_t>& out) const
+{
+    out.clear();
+
+    if (!buckets_active_)
+    {
+        for (const auto& [id, ent] : entities_)
+        {
+            const EntityBounds b = ent.getBounds();
+            if (b.min_x > max.x || b.max_x < min.x || b.min_y > max.y || b.max_y < min.y) continue;
+            out.push_back(id);
+        }
         return;
     }
 
+    query_stack_.clear();
 
+    const Coord rlo = coord_for(min, MAX_BUCKET_LEVEL);
+    const Coord rhi = coord_for(max, MAX_BUCKET_LEVEL);
+    for (int y = rlo.y; y <= rhi.y; ++y)
+        for (int x = rlo.x; x <= rhi.x; ++x)
+            query_stack_.push_back({ x, y, MAX_BUCKET_LEVEL });
 
+    while (!query_stack_.empty())
+    {
+        const Coord c = query_stack_.back();
+        query_stack_.pop_back();
+
+        const auto it = buckets_.find(c);
+        if (it == buckets_.end()) continue;               // empty region: costs one failed lookup
+        const Bucket& b = it->second;
+
+        for (const BucketEntry& e : b.entities)           // exact AABB test, no entities_ lookup
+        {
+            if (e.min_x > max.x || e.max_x < min.x || e.min_y > max.y || e.max_y < min.y) continue;
+            out.push_back(e.id);
+        }
+
+        if (!b.split) continue;
+
+        const int cl = c.level - 1;
+        const Coord lo = coord_for(min, cl);
+        const Coord hi = coord_for(max, cl);
+        for (int dy = 0; dy < 2; ++dy)
+            for (int dx = 0; dx < 2; ++dx)
+            {
+                const int cx = c.x * 2 + dx, cy = c.y * 2 + dy;
+                if (cx < lo.x || cx > hi.x || cy < lo.y || cy > hi.y) continue;
+                query_stack_.push_back({ cx, cy, cl });
+            }
+    }
+
+    // only entities spanning several root cells can appear twice
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
 }
 
 struct_template WorldGrid::selectStructure(int x, int y)
