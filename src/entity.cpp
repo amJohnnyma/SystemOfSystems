@@ -14,18 +14,19 @@ void Entity::on_tick(EntityTickContext etx)
     MovementState motion;
 
     motion.position = {
-        et_.x_smooth,
-        et_.y_smooth
+        s_.x_smooth,
+        s_.y_smooth
     };
 
-    motion.velocity = et_.velocity;
+    motion.velocity = s_.velocity;
 
     motion.size = {
-        static_cast<float>(et_.width),
-        static_cast<float>(et_.height)
+        static_cast<float>(type_->width),
+        static_cast<float>(type_->height)
     };
 
-    motion.isGrounded = et_.isGrounded;
+    motion.isGrounded = s_.grounded;
+    
     motion.maxStepHeight = 1.0f;
 
     // 2. Set movement target (temporary: player)
@@ -35,15 +36,15 @@ void Entity::on_tick(EntityTickContext etx)
     EntityMovementManager::moveTowards(
         motion,
         target,
-        current_move_speed_,
+        s_.move_speed,
         dt
     );
 
     // 3. Apply gravity
     EntityMovementManager::applyGravity(
         motion,        
-        gravity,
-        maxFallSpeed, // Temporary max fall speed
+        type_->gravity,
+        type_->maxFallSpeed, // Temporary max fall speed
         dt
     );
 
@@ -64,35 +65,35 @@ void Entity::on_tick(EntityTickContext etx)
         );
 
     // 6. Apply movement result
-    et_.x_smooth = result.state.position.x;
-    et_.y_smooth = result.state.position.y;
+    s_.x_smooth = result.state.position.x;
+    s_.y_smooth = result.state.position.y;
 
-    et_.velocity = result.state.velocity;
-    et_.isGrounded = result.state.isGrounded;
+    s_.velocity = result.state.velocity;
+    s_.grounded = result.state.isGrounded;
 
     // Update integer origins for rendering / other systems
-    alignPosition();
+   // alignPosition();
 
     // 7. Handle collision behavior
-    // Preserve your previous automatic wall-jump behavior.
-    if (result.hitWall && et_.isGrounded)
+    // Preserve previous automatic wall-jump behavior.
+    if (result.hitWall && s_.grounded)
     {
-        et_.velocity.y = -jumpStrength;
-        et_.isGrounded = false;
+        s_.velocity.y = -type_->jumpStrength;
+        s_.grounded = false;
     }
 
     // 8. Update facing direction
-    if (et_.velocity.x > 0.001f)
+    if (s_.velocity.x > 0.001f)
     {
-        facingRight = true;
+        s_.facingRight = true;
     }
-    else if (et_.velocity.x < -0.001f)
+    else if (s_.velocity.x < -0.001f)
     {
-        facingRight = false;
+        s_.facingRight = false;
     }
 
     // 9. Update animation state
-    if (std::abs(et_.velocity.x) > 0.001f)
+    if (std::abs(s_.velocity.x) > 0.001f)
     {
         changeState("walk");
     }
@@ -102,48 +103,33 @@ void Entity::on_tick(EntityTickContext etx)
     }
 
     // 10. Animation progression
-    auto it = et_.animations.find(state);
+    auto it = type_->animations.find(s_.state);
 
-    if (it != et_.animations.end())
+    if (it != type_->animations.end())
     {
         const double animation_speed =
             it->second.animationSpeed;
 
-        animationProgress +=
+        s_.animationProgress +=
             etx.deltaTime * animation_speed;
 
-        if (animationProgress >= 1.0)
+        if (s_.animationProgress >= 1.0)
         {
-            animationProgress =
-                std::fmod(animationProgress, 1.0);
+            s_.animationProgress =
+                std::fmod(s_.animationProgress, 1.0);
         }
     }
 }
 
 void Entity::changeState(std::string new_state) 
 {
-    if (state != new_state) 
+    if (s_.state != new_state) 
     {
-        state = new_state;
-        animationProgress = 0.0; // Only reset when transitioning to a different state!
+        s_.state = new_state;
+        s_.animationProgress = 0.0; // Only reset when transitioning to a different state!
     }
 }
 
-void Entity::alignPosition()
-{
-
-    if (et_.x_smooth > 0.0f) {
-        et_.x_origin = static_cast<int>(std::ceil(et_.x_smooth));
-    } else {
-        et_.x_origin = static_cast<int>(std::floor(et_.x_smooth));
-    }
-
-    if (et_.y_smooth > 0.0f) {
-        et_.y_origin = static_cast<int>(std::ceil(et_.y_smooth));
-    } else {
-        et_.y_origin = static_cast<int>(std::floor(et_.y_smooth));
-    }
-}
 
 void Entity::do_attack()
 {
@@ -153,11 +139,13 @@ std::size_t Entity::getMemoryUsage() const
 {
     std::size_t bytes = sizeof(*this);
 
+    /*
     // Memory owned by entity_template
-    bytes += MemoryUsage::dynamic(et_);
+    bytes += MemoryUsage::dynamic(type_);
 
     // Entity-specific animation state string
-    bytes += MemoryUsage::heap(state);
+    bytes += MemoryUsage::heap(s_);
 
+    */
     return bytes;
 }

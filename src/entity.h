@@ -10,46 +10,60 @@
 #include <algorithm>
 #include "world_types.h"
 #include "entity_movement_manager.h"
-#include "memory_usage.h"
+//#include "memory_usage.h"
+
+struct EntityBounds {float min_x, min_y, max_x, max_y;};
 
 
 
 class Entity
 {
     private:
-        entity_template et_;
-        std::string state = "idle";
-        double animationProgress = 0.0;
-        float current_health_;
-        float current_move_speed_;
-        bool facingRight = true;
-        float gravity = 8.f;
-        float maxFallSpeed = 100.f;
-        float jumpStrength = 20.f;
+        //entity_template et_;
+        std::shared_ptr<const EntityType> type_;
+        EntityState s_;
 
 
 
     public:
-        Entity(entity_template t) : et_(std::move(t)) 
+        Entity(std::shared_ptr<const EntityType> t) : type_(std::move(t)) 
     {
-        current_health_ = et_.max_health;
-        current_move_speed_ = et_.move_speed;
-        gravity = et_.gravity;
-        maxFallSpeed = et_.maxFallSpeed;
-        jumpStrength = et_.jumpStrength;
+        s_.health = type_->max_health;
+        s_.move_speed = type_->move_speed;
 
-    
     }
         ~Entity() = default;
         void on_tick(EntityTickContext etx);
         void do_attack(); // cycles attack patterns, changes which attack pattern to follow
-        const entity_template& getTemplate() const {return et_;}
-        void alignPosition();
-        std::string getState() const {return state;}
-        double getAnimProgress() const {return animationProgress;}
-        bool isFacingRight() const {return facingRight;}
+        const std::shared_ptr<const EntityType> getType() const {return type_;}
+        //void alignPosition();
+        std::string getState() const {return s_.state;}
+        const EntityState getEntityState() const {return s_;}
+        double getAnimProgress() const {return s_.animationProgress;}
+        bool isFacingRight() const {return s_.facingRight;}
         void changeState(std::string state); 
         std::size_t getMemoryUsage() const;
+
+        EntityBounds getBounds() const
+        {
+            return
+            {
+                s_.x_smooth,
+                s_.y_smooth,
+                s_.x_smooth + static_cast<float>(type_->width),
+                s_.y_smooth - static_cast<float>(type_->height)
+            };
+        }
+
+        void setInstanceID(int id)
+        {
+            s_.instanceID = id;
+        }
+        void setSmoothPos(const Vec2 pos)
+        {
+            s_.x_smooth = pos.x;
+            s_.y_smooth = pos.y;
+        }
 
 
 };

@@ -14,7 +14,6 @@ struct Cell
     uint8_t density = 0; // 0 - 255
     uint8_t state_flags = 0; // environmental flags
     int structure_on_cell_uID = -1; // there is an entity on this cell -> we store the uniqueID
-    std::vector<int> entities_on_cell_uID = {}; // multiple entities can be on the same cell
 };
 
 struct Vertex
@@ -189,6 +188,7 @@ struct EntityAnimation
     int rows = 1;
     double animationSpeed = 1.0;
 };
+/*
 struct entity_template
 {
     uint32_t entityTypeID = 0;
@@ -227,7 +227,30 @@ struct entity_template
     std::vector<attack_pattern> attack_patterns; // The various attack patterns for different phases, enemy tactic, etc.
 
 };
+*/
+// shared, immutable, one per entity type
+struct EntityType {
+    uint32_t entityTypeID;
+    std::string name, sprite, entity_class, behavior_type;
+    std::unordered_map<std::string, EntityAnimation> animations;
+    std::vector<attack_pattern> attack_patterns;
+    float max_health, move_speed, gravity, maxFallSpeed, jumpStrength;
+    int width, height;
+    bool is_pickupable;
+};
 
+// small, per-instance, cheap to copy and iterate
+struct EntityState {
+    uint32_t instanceID;
+    float x_smooth, y_smooth;
+    Vec2 velocity;
+    float health, move_speed;
+    std::string state;          // enum, not std::string
+    bool grounded, facingRight;
+    double animationProgress;
+
+
+};
 
 struct PlayerInput
 {

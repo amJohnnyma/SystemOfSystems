@@ -311,20 +311,20 @@ void WorldGrid::init(int x_size, int y_size, int g_size, float t)
     if (entity_data.is_array()) {
         for (const auto& item : entity_data) {
             jEntityTemplate jet = item.get<jEntityTemplate>();
-            entity_template et;
-            et.entityTypeID = jet.entityTypeID;
-            et.name = jet.name;
-            et.sprite = jet.sprite;
-            et.entity_class = jet.entity_class;
-            et.behavior_type = jet.behavior_type;
-            et.max_health = jet.max_health;
-            et.move_speed = jet.move_speed;
-            et.is_pickupable = jet.is_pickupable;
-            et.width = jet.width;
-            et.height= jet.height;
-            et.gravity = jet.gravity;
-            et.maxFallSpeed = jet.maxFallSpeed;
-            et.jumpStrength = jet.jumpStrength;
+            std::shared_ptr<EntityType> et = std::make_shared<EntityType>();
+            et->entityTypeID = jet.entityTypeID;
+            et->name = jet.name;
+            et->sprite = jet.sprite;
+            et->entity_class = jet.entity_class;
+            et->behavior_type = jet.behavior_type;
+            et->max_health = jet.max_health;
+            et->move_speed = jet.move_speed;
+            et->is_pickupable = jet.is_pickupable;
+            et->width = jet.width;
+            et->height= jet.height;
+            et->gravity = jet.gravity;
+            et->maxFallSpeed = jet.maxFallSpeed;
+            et->jumpStrength = jet.jumpStrength;
 
             // Load animations
             for (const auto& [state, janim] : jet.animations)
@@ -336,18 +336,18 @@ void WorldGrid::init(int x_size, int y_size, int g_size, float t)
                 anim.rows = janim.rows;
                 anim.animationSpeed = janim.animationSpeed;
 
-                et.animations.emplace(state, std::move(anim));
+                et->animations.emplace(state, std::move(anim));
             }
 
             // Resolve attack patterns from memory using the names provided in entity.json
+
             for (const auto& patRef : jet.attack_patterns) {
-                if (attack_patterns_memory.find(patRef.name) != attack_patterns_memory.end()) {
-                    et.attack_patterns.push_back(attack_patterns_memory[patRef.name]);
-                }
+                const auto it = attack_patterns_memory.find(patRef.name);   // one lookup, no operator[]
+                if (it != attack_patterns_memory.end())
+                    et->attack_patterns.push_back(it->second);
             }
 
-            Entity entity = Entity(et);
-            entity_registry_.insert({jet.entityTypeID, entity});
+            entity_registry_.insert({jet.entityTypeID, std::move(et)});
         }
     }
 
@@ -916,10 +916,10 @@ void WorldGrid::placeEntity(int bl_x, int bl_y, int entityTypeID)
     if (entity_registry_.find(entityTypeID) == entity_registry_.end()) 
         return;
 
-    entity_template et = entity_registry_.at(entityTypeID).getTemplate();
+    const auto et = entity_registry_.at(entityTypeID);
 
-    int w = et.width;  
-    int h = et.height; 
+    int w = et->width;  
+    int h = et->height; 
 
     // 3. Validate the entire footprint (must be air/empty blocks, can't be placed inside solid tiles)
     for (int dy = 0; dy < h; ++dy)
@@ -946,43 +946,22 @@ void WorldGrid::placeEntity(int bl_x, int bl_y, int entityTypeID)
     }
 
     // 4. Generate unique ID for this entity instance
-    int uID = getNextEntityUniqueID(); 
-    et.instanceID = uID;
-    et.x_origin = bl_x;
-    et.y_origin = bl_y;
+    int uID = getNextEntityUniqueID();
+    Entity e(et); 
+    e.setInstanceID(uID);
+    e.setSmoothPos({static_cast<float>(bl_x),static_cast<float>(bl_y)});
 
-    et.x_smooth = bl_x;
-    et.y_smooth = bl_y;
 
 
     // 5. Register and spawn the entity instance
     auto [it, inserted] =
-        entities_.try_emplace(uID, et);
+        entities_.try_emplace(uID, e);
 
     if (inserted)
     {
         tick_entities_.push_back(uID);
     }
 
-    // you can push the uID into cell reference lists here since multiple entities can share a tile.
-    for (int dy = 0; dy < h; ++dy)
-    {
-        for (int dx = 0; dx < w; ++dx)
-        {
-            int x = bl_x + dx;
-            int y = bl_y - dy;
-
-            if (x >= 0 && x < world_x_ && y >= 0 && y < world_y_)
-            {
-                size_t index = static_cast<size_t>(y) * world_x_ + x;
-                // How would i track that this entity takes up the footprint of w*h?
-                // Simply adding uID is technically a solution but i can see more spaghetti forming as a result
-                // If the user attacks the entity on 5,5 with size (2x3)
-                // -> What if i attack on cell 6,4 ? It should still hit but how do i know
-                placed_cells_[index].entities_on_cell_uID.push_back(uID);
-            }
-        }
-    }
 }
 
 
@@ -1020,8 +999,8 @@ namespace
 
         for (const Cell& cell : cells)
         {
-            bytes += cell.entities_on_cell_uID.capacity()
-                * sizeof(int);
+           // bytes += cell.entities_on_cell_uID.capacity()
+            //    * sizeof(int);
         }
 
         return bytes;
@@ -1101,8 +1080,8 @@ WorldGrid::~WorldGrid()
     std::size_t worldCellsBytes =
         MemoryUsage::vectorHeap(world_cells_);
 
-    for (const Cell& cell : world_cells_)
-        worldCellsBytes += MemoryUsage::dynamic(cell);
+    for (const Cell& cell : world_cells_) continue;
+        //worldCellsBytes += MemoryUsage::dynamic(cell);
 
     report("world_cells_ heap", worldCellsBytes);
 
@@ -1112,8 +1091,8 @@ WorldGrid::~WorldGrid()
     std::size_t placedCellsBytes =
         MemoryUsage::vectorHeap(placed_cells_);
 
-    for (const Cell& cell : placed_cells_)
-        placedCellsBytes += MemoryUsage::dynamic(cell);
+    for (const Cell& cell : placed_cells_) continue;
+        //placedCellsBytes += MemoryUsage::dynamic(cell);
 
     report("placed_cells_ heap", placedCellsBytes);
 

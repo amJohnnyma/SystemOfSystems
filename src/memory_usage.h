@@ -56,13 +56,6 @@ namespace MemoryUsage
         return bytes;
     }
 
-    // ------------------------------------------------
-    // Cell
-    // ------------------------------------------------
-    inline std::size_t dynamic(const Cell& cell)
-    {
-        return vectorHeap(cell.entities_on_cell_uID);
-    }
 
     // ------------------------------------------------
     // Mesh
@@ -112,7 +105,7 @@ namespace MemoryUsage
     // ------------------------------------------------
     // Entity template
     // ------------------------------------------------
-    inline std::size_t dynamic(const entity_template& et)
+    inline std::size_t dynamic(const EntityType& et)
     {
         std::size_t bytes = 0;
 

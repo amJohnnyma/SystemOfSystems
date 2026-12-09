@@ -233,7 +233,8 @@ static void writeEntityInstance(
         const Entity& entity,
         const godot::Dictionary& config)
 {
-    const auto& et = entity.getTemplate();
+    const auto& et = entity.getType();
+    const auto& s = entity.getEntityState();
 
     const float frame_w =
         static_cast<float>(config.get("frame_width_px", 1.0));
@@ -263,10 +264,10 @@ static void writeEntityInstance(
     const float visual_w = frame_w / pixels_per_cell;
     const float visual_h = frame_h / pixels_per_cell;
 
-    const float physical_w = static_cast<float>(et.width);
+    const float physical_w = static_cast<float>(et->width);
 
-    const float grid_x = static_cast<float>(et.x_smooth);
-    const float grid_y = static_cast<float>(et.y_smooth);
+    const float grid_x = static_cast<float>(s.x_smooth);
+    const float grid_y = static_cast<float>(s.y_smooth);
 
     const bool facing_right = entity.isFacingRight();
 
@@ -359,19 +360,20 @@ GodotSimulation::getEntityRenderBuffers() const
     // Group entities by type and animation state.
     for (const auto& [uid, entity] : entities)
     {
-        const auto& et = entity.getTemplate();
+        const auto& et = entity.getType();
+        const auto& s = entity.getEntityState();
 
         const std::string key =
-            std::to_string(et.entityTypeID) +
+            std::to_string(et->entityTypeID) +
             "_" + entity.getState();
 
         groups[key].push_back(&entity);
         if (debug_dst)
         {
-            const float x = et.x_smooth;
-            const float y = et.y_smooth;
-            const float w = static_cast<float>(et.width);
-            const float h = static_cast<float>(et.height);
+            const float x = s.x_smooth;
+            const float y = s.y_smooth;
+            const float w = static_cast<float>(et->width);
+            const float h = static_cast<float>(et->height);
 
             float* dst = debug_dst + debug_index * 12;
             ++debug_index;
@@ -595,19 +597,18 @@ GodotSimulation::getEntityTransformsForRendering() const
 
     for (const auto& [uID, entity] : entities)
     {
-        const auto& et = entity.getTemplate();
+        const auto& et = entity.getType();
+        const auto& s = entity.getEntityState();
 
         godot::Dictionary pos_dict;
 
-        pos_dict["x_smooth"] = et.x_smooth;
-        pos_dict["y_smooth"] = et.y_smooth;
-        pos_dict["x_origin"] = et.x_origin;
-        pos_dict["y_origin"] = et.y_origin;
+        pos_dict["x_smooth"] = s.x_smooth;
+        pos_dict["y_smooth"] = s.y_smooth;
 
-        pos_dict["entityTypeID"] = et.entityTypeID;
+        pos_dict["entityTypeID"] = et->entityTypeID;
 
-        pos_dict["width"] = et.width;
-        pos_dict["height"] = et.height;
+        pos_dict["width"] = et->width;
+        pos_dict["height"] = et->height;
 
         pos_dict["state"] =
             entity.getState().c_str();
@@ -1087,23 +1088,23 @@ godot::Dictionary GodotSimulation::getEntityRegistry() const {
     auto const& er = world_grid_.getEntityRegistry(); // Or entity_registry_, depending on where it's stored
 
     for (auto it = er.begin(); it != er.end(); ++it) {
-        auto const& et = it->second.getTemplate();
+        auto const& et = it->second;
 
         godot::Dictionary et_dict;
-        et_dict["entityTypeID"] = et.entityTypeID;
-        et_dict["name"] = godot::String(et.name.c_str());
-        et_dict["sprite"] = godot::String(et.sprite.c_str());
-        et_dict["entity_class"] = godot::String(et.entity_class.c_str());
-        et_dict["behavior_type"] = godot::String(et.behavior_type.c_str());
-        et_dict["max_health"] = et.max_health;
-        et_dict["move_speed"] = et.move_speed;
-        et_dict["is_pickupable"] = et.is_pickupable;
-        et_dict["width"] = et.width;
-        et_dict["height"] = et.height;
+        et_dict["entityTypeID"] = et->entityTypeID;
+        et_dict["name"] = godot::String(et->name.c_str());
+        et_dict["sprite"] = godot::String(et->sprite.c_str());
+        et_dict["entity_class"] = godot::String(et->entity_class.c_str());
+        et_dict["behavior_type"] = godot::String(et->behavior_type.c_str());
+        et_dict["max_health"] = et->max_health;
+        et_dict["move_speed"] = et->move_speed;
+        et_dict["is_pickupable"] = et->is_pickupable;
+        et_dict["width"] = et->width;
+        et_dict["height"] = et->height;
 
         // Serialize attack patterns
         godot::Array patterns_arr;
-        for (const auto& ap : et.attack_patterns) {
+        for (const auto& ap : et->attack_patterns) {
             godot::Dictionary ap_dict;
             ap_dict["name"] = godot::String(ap.name.c_str());
 
@@ -1134,7 +1135,7 @@ godot::Dictionary GodotSimulation::getEntityRegistry() const {
         et_dict["attack_patterns"] = patterns_arr;
 
         // Use the entityTypeID as the dictionary key
-        registry_dict[et.entityTypeID] = et_dict;
+        registry_dict[et->entityTypeID] = et_dict;
     }
 
     return registry_dict;

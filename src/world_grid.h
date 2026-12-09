@@ -52,13 +52,13 @@ class WorldGrid
         uint32_t current_structure_unique_ID_ = 1; // for anything that needs a uid
         uint32_t current_entity_unique_ID_ = 1; // for anything that needs a uid
         std::unordered_map<int, Structure> structure_registry_;
-        std::unordered_map<int, Entity> entity_registry_;
+        std::unordered_map<uint32_t, std::shared_ptr<const EntityType>> entity_registry_;
 
         //unique ID, Entity template
         std::unordered_map<uint32_t, Entity> entities_ = {};
         std::vector<uint32_t> tick_entities_;
 
-        const int required_entities_for_buckets = 200;// only start creating buckets once there are 200 entities
+        int required_entities_for_buckets = 200;// only start creating buckets once there are 200 entities
 
 
         //Just testing the tick
@@ -142,7 +142,7 @@ class WorldGrid
         struct_template selectStructure(int x, int y);
 
         const std::unordered_map<int, Structure>& getStructureRegistry() const {return structure_registry_;}
-        const std::unordered_map<int, Entity>& getEntityRegistry() const {return entity_registry_;}
+        const std::unordered_map<uint32_t, std::shared_ptr<const EntityType>>& getEntityRegistry() const {return entity_registry_;}
         const std::unordered_map<uint32_t, Entity>& getEntities() const {return entities_;}
         const ItemRegistry& getItemRegistry() const { return item_registry_; }
 
