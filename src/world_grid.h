@@ -24,6 +24,7 @@ namespace TickFlags {
     constexpr uint32_t MESH_UPDATE   = 1 << 0; // 1
     constexpr uint32_t UI_UPDATE     = 1 << 1; // 2
     constexpr uint32_t ENTITY_UPDATE = 1 << 2; // 4
+    constexpr uint32_t ENTITY_BUCKET_UPDATE = 1 << 4;// 8
 }
 
 class WorldGrid
@@ -53,8 +54,11 @@ class WorldGrid
         std::unordered_map<int, Structure> structure_registry_;
         std::unordered_map<int, Entity> entity_registry_;
 
+        //unique ID, Entity template
         std::unordered_map<uint32_t, Entity> entities_ = {};
         std::vector<uint32_t> tick_entities_;
+
+        const int required_entities_for_buckets = 200;// only start creating buckets once there are 200 entities
 
 
         //Just testing the tick
@@ -77,6 +81,9 @@ class WorldGrid
         Cell get_cell(int x, int y) const;
         // bool = happened : error
         bool set_cell(int x, int y, uint16_t type_id, uint8_t density, uint8_t state_flags);
+
+        void rebuild_entity_buckets() const;
+        void add_entity_to_bucket(uint32_t ID, Entity e) const;
 
         
 

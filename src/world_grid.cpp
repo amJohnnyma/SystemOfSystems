@@ -742,7 +742,24 @@ uint32_t WorldGrid::tick(double deltaTime)
 
         active_flags |= TickFlags::MESH_UPDATE;
     }
+    rebuild_entity_buckets();
+    // temp check for debug purposes
+    if (entities_.size() < required_entities_for_buckets)
+    {
+        active_flags |= TickFlags::ENTITY_BUCKET_UPDATE;
+    }
     return active_flags;
+
+}
+
+void WorldGrid::rebuild_entity_buckets() const 
+{
+    if (entities_.size() < required_entities_for_buckets)
+    {
+        return;
+    }
+
+
 
 }
 
@@ -972,6 +989,7 @@ void WorldGrid::placeEntity(int bl_x, int bl_y, int entityTypeID)
 WorldGrid::WorldGrid()
 {
 }
+
 
 namespace
 {
