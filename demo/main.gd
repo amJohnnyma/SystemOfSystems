@@ -10,6 +10,12 @@ extends Node2D
 @onready var player_animation: AnimationPlayer = $ModelViewport/ModelRoot/Idle/AnimationPlayer                                                                                                                                                                     
 @onready var player_skeleton: Skeleton3D = $ModelViewport/ModelRoot/Idle/Skeleton3D
 
+var debug_enabled := false:
+	set(value):
+		debug_enabled = value
+		_apply_debug_state()
+
+
 const MODEL_FRAME_FILL := 0.9 # Leave some space around the model in the viewport.                                                                                                                                                      
 const PLAYER_CELL_BOTTOM := 1.0 # Existing player-coordinate convention.                                                                                                                                                                
 var model_height_3d := 0.0
@@ -142,6 +148,7 @@ func _ready() -> void:
 	input_manager.building_placed.connect(_place_selected_building)
 	input_manager.building_cancelled.connect(_cancel_building)
 	input_manager.player_data_updated.connect(_on_player_data_updated)
+	input_manager.toggle_debug_mode.connect(_on_debug_toggle)
 
 	# Instantiate UI CanvasLayer above the world
 	var ui_root = ui_root_scene.instantiate()
@@ -233,6 +240,8 @@ func _ready() -> void:
 	_setup_full_mesh_display()
 	update_mesh_display()
 	
+	_apply_debug_state()
+	
 	
 	camera.global_position = Vector2(world_width * MESH_SCALE.x, world_height * MESH_SCALE.y) / 2.0
 	
@@ -240,9 +249,19 @@ func _ready() -> void:
 	#world.placeEntity(320,10,2)
 	#world.placeEntity(330,10,3)
 	#world.placeEntity(340,10,4)
-	for i in range(500):
-		world.placeEntity(randi_range(450, 639),10,1)
+	#for i in range(10000):
+	#	world.placeEntity(randi_range(1, 630),10,1)
 	#world.placeEntity(620,10, 5)
+
+func _apply_debug_state() -> void:
+	if world:
+		world.set_debug_enabled(debug_enabled)
+	for n in [debug_multimesh_node, player_debug_multimesh_node, player_attack_debug_multimesh_node]:
+		if n:
+			n.visible = debug_enabled
+	if not debug_enabled:
+		_bucket_data = []
+	queue_redraw()
 
 func _create_hand_socket():
 	var bone_index := player_skeleton.find_bone(RIGHT_HAND_BONE)
@@ -255,6 +274,8 @@ func _create_hand_socket():
 	player_skeleton.add_child(hand_socket)
 	hand_socket.bone_idx = bone_index
 	
+func _on_debug_toggle():
+	debug_enabled = !debug_enabled
 
 func _set_weapon_model(scene_path: String, grip: Transform3D) -> void:                                                                                                                                                                  
 	if equipped_weapon_model != null:                                                                                                                                                                                                     
@@ -643,6 +664,8 @@ func _on_player_data_updated(data: Dictionary) -> void:
 
 
 func _update_player_debug_hitbox(data: Dictionary) -> void:
+	if not debug_enabled:
+		return
 	if not player_debug_multimesh_node:
 		return
 
@@ -676,7 +699,9 @@ func _update_player_debug_hitbox(data: Dictionary) -> void:
 	)
 
 
-func _update_attack_debug(data: Dictionary) -> void:                                                                                                                                                                                    
+func _update_attack_debug(data: Dictionary) -> void:
+	if not debug_enabled:
+		return                                                                                                                                                                                    
 	var mm: MultiMesh = player_attack_debug_multimesh_node.multimesh                                                                                                                                                                             
 	var hitboxes: Array = data.get("attackHitboxes", [])                                                                                                                                                                                  
 																																																										 
@@ -1023,8 +1048,6 @@ func _register_entity_render_configs() -> void:
 		mm.use_colors = false
 		mm.use_custom_data = true
 
-	configs["__debug_enabled"] = SHOW_ENTITY_HITBOXES
-	debug_multimesh_node.visible = SHOW_ENTITY_HITBOXES
 	world.set_entity_render_configs(configs)
 
 
@@ -1051,6 +1074,7 @@ func _on_required_entity_update(
 		var bounds: AABB = group_data["aabb"]
 
 		var count: int = int(buffer.size() / 12)
+		
 
 		if count == 0:
 			if mm.instance_count != 0:
@@ -1069,7 +1093,8 @@ func _on_required_entity_update(
 		# Upload every entity transform in one operation.
 		mm.buffer = buffer
 		# Debug hitbox rendering
-	if not SHOW_ENTITY_HITBOXES:
+
+	if not debug_enabled:
 		return
 
 	var debug_mm: MultiMesh = debug_multimesh_node.multimesh
@@ -1168,9 +1193,10 @@ func _draw() -> void:
 	
 	if not selected_structure.is_empty():
 		_draw_building_overlay()
-
-	if !_bucket_data.is_empty():
+		
+	if debug_enabled and not _bucket_data.is_empty():
 		_draw_debug_bucket(_bucket_data)
+
 '''
 	# Vertical grid lines
 	for x in range(world_width):

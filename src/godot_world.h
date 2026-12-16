@@ -22,6 +22,7 @@ private:
     WorldGrid world_grid_; // Holds your pure C++ object
     godot::Dictionary entity_render_configs_;
     bool bucket_debug_was_active_ = false; // temporary
+    bool debug_enabled_ = false;
 
 protected:
     static void _bind_methods();
@@ -29,6 +30,8 @@ protected:
 public:
     GodotSimulation();
     ~GodotSimulation();
+
+    void setDebugEnabled(bool enabled) {debug_enabled_ = enabled;}
 
     void _process(double delta) override;
     

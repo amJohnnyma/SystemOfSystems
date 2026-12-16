@@ -58,6 +58,7 @@ void GodotSimulation::_bind_methods() {
             &GodotSimulation::getWorldDefaults
             );
     ADD_SIGNAL(MethodInfo("bucket_debug_event", godot::PropertyInfo(godot::Variant::ARRAY, "buckets")));
+ClassDB::bind_method(D_METHOD("set_debug_enabled", "enabled"), &GodotSimulation::setDebugEnabled);
 
 }
 
@@ -332,9 +333,7 @@ GodotSimulation::getEntityRenderBuffers() const
 
     const auto& entities = world_grid_.getEntities();
 
-    const bool debug_enabled = static_cast<bool>(
-            entity_render_configs_.get("__debug_enabled", false)
-            );
+    const bool debug_enabled = debug_enabled_;
 
 
     godot::PackedFloat32Array debug_buffer;
@@ -539,8 +538,8 @@ emit_signal("test_signal_event", tmp);
         update_godot_mesh_signal();
     }
 
-    const bool buckets_on = (flags & TickFlags::ENTITY_BUCKET_UPDATE) != 0;
-    if (buckets_on)
+    const bool show_buckets = debug_enabled_ && (flags & TickFlags::ENTITY_BUCKET_UPDATE) != 0;
+    if (show_buckets)
     {
 
         const std::unordered_map<Coord, Bucket, CoordHash>& buckets = world_grid_.getBuckets();
@@ -566,7 +565,7 @@ emit_signal("test_signal_event", tmp);
     {
         emit_signal("bucket_debug_event", godot::Array());   // clears the overlay
     }
-    bucket_debug_was_active_ = buckets_on;
+    bucket_debug_was_active_ = show_buckets;
 
 
     const auto t2 = profiling_enabled

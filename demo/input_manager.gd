@@ -20,6 +20,7 @@ signal brush_radius_changed(new_radius: float)
 signal building_placed()
 signal building_cancelled()
 signal player_data_updated(data: Dictionary)
+signal toggle_debug_mode()
 
 var current_mode: InputMode = InputMode.FULL_GAMEPLAY
 var is_input_enabled: bool = true
@@ -116,6 +117,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("camera_zoom_out"):
 		_zoom_camera(1.0 - zoom_factor)
 		return
+		
+	if event.is_action_pressed("toggle_debug"):
+		toggle_debug_mode.emit()
 
 	if current_mode == InputMode.BUILDING_PLACEMENT:
 		if event.is_action_pressed("primary_attack") and not event.is_echo():
