@@ -85,12 +85,12 @@ var player_attack_debug_multimesh_node: MultiMeshInstance2D
 var player_visual_pixels_per_cell: float = 20.0 # = (Character height in pixels) / (Desired height in world cells)
 var player_visual_pivot: Vector2 = Vector2(0.5, 0.0)
 
-
+var _bucket_data: Array = []
 
 
 
 func _ready() -> void:
-	Engine.max_fps = 60
+	#Engine.max_fps = 60
 	# Create and configure Camera2D
 	camera = Camera2D.new()
 	add_child(camera)
@@ -158,6 +158,7 @@ func _ready() -> void:
 	world.test_signal_event.connect(_on_custom_event)
 	world.update_godot_mesh_event.connect(_on_required_mesh_update)
 	world.update_entities_event.connect(_on_required_entity_update)
+	world.bucket_debug_event.connect(_on_debug_bucket_event)
 	
 	# Call the C++ method that triggers the emission
 	world.trigger_test_signal("MEOW")
@@ -235,13 +236,13 @@ func _ready() -> void:
 	
 	camera.global_position = Vector2(world_width * MESH_SCALE.x, world_height * MESH_SCALE.y) / 2.0
 	
-	world.placeEntity(310,10,1)
-	world.placeEntity(320,10,2)
-	world.placeEntity(330,10,3)
-	world.placeEntity(340,10,4)
-	#for i in range(10000):
-	#	world.placeEntity(randi_range(1, 320),10,1)
-	world.placeEntity(620,10, 5)
+	#world.placeEntity(310,10,1)
+	#world.placeEntity(320,10,2)
+	#world.placeEntity(330,10,3)
+	#world.placeEntity(340,10,4)
+	for i in range(10000):
+		world.placeEntity(randi_range(1, 320),10,1)
+	#world.placeEntity(620,10, 5)
 
 func _create_hand_socket():
 	var bone_index := player_skeleton.find_bone(RIGHT_HAND_BONE)
@@ -936,6 +937,18 @@ func get_selected_hotbar_slot():
 func _on_custom_event(message: String) -> void:
 	print("Received signal from C++: - ", message)
 	
+func _on_debug_bucket_event(buckets: Array) -> void:
+	_bucket_data = buckets
+	queue_redraw()
+		
+
+func _draw_debug_bucket(buckets: Array) -> void:
+	draw_set_transform(Vector2.ZERO, 0.0, MESH_SCALE)
+	for b in buckets:
+		var r: Rect2 = b["rect"]
+		draw_rect(r, Color.from_hsv(b["level"] / 6.0, 1, 1), false, 1.0 / MESH_SCALE.x)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)   # reset so other drawing isn't affected
+
 func _on_required_mesh_update():
 	# We need a mesh update
 	update_mesh_display()
@@ -1155,6 +1168,8 @@ func _draw() -> void:
 	if not selected_structure.is_empty():
 		_draw_building_overlay()
 
+	if !_bucket_data.is_empty():
+		_draw_debug_bucket(_bucket_data)
 '''
 	# Vertical grid lines
 	for x in range(world_width):

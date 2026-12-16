@@ -24,22 +24,8 @@ namespace TickFlags {
     constexpr uint32_t MESH_UPDATE   = 1 << 0; // 1
     constexpr uint32_t UI_UPDATE     = 1 << 1; // 2
     constexpr uint32_t ENTITY_UPDATE = 1 << 2; // 4
-    constexpr uint32_t ENTITY_BUCKET_UPDATE = 1 << 4;// 8
+    constexpr uint32_t ENTITY_BUCKET_UPDATE = 1 << 3;// 16
 }
-
-struct BucketEntry { uint32_t id; float min_x, min_y, max_x, max_y; };  // bounds cached, so no entities_ lookups
-
-struct Bucket
-{
-    std::vector<BucketEntry> entities;
-    bool split = false;          // true if any entities were pushed down to children
-    uint32_t last_used = 0;      // for pruning
-};
-
-
-
-
-
 
 
 class WorldGrid
@@ -75,10 +61,6 @@ class WorldGrid
 
 
 
-        static constexpr float  BASE_CELL         = 8.f;   // level 0 cell size (finest)
-        static constexpr int    MAX_BUCKET_LEVEL  = 5;     // root cell = 8 * 2^5 = 256
-        static constexpr size_t MAX_PER_BUCKET    = 16;    // split threshold
-        static constexpr uint32_t PRUNE_INTERVAL  = 256;   // ticks
 
         std::unordered_map<Coord, Bucket, CoordHash> buckets_;
         std::vector<Coord> split_stack_;                   // scratch, keeps capacity
@@ -86,7 +68,7 @@ class WorldGrid
         uint32_t bucket_tick_ = 0;
         bool buckets_active_ = false;
 
-        int required_entities_for_buckets = 200;// only start creating buckets once there are 200 entities
+        int required_entities_for_buckets = 500;// only start creating buckets once there are 200 entities
 
 
         //Just testing the tick
@@ -97,6 +79,13 @@ class WorldGrid
         Player player;
 
         ItemRegistry item_registry_;
+
+    public:
+
+        static constexpr float  BASE_CELL         = 8.f;   // level 0 cell size (finest)
+        static constexpr int    MAX_BUCKET_LEVEL  = 5;     // root cell = 8 * 2^5 = 256
+        static constexpr size_t MAX_PER_BUCKET    = 16;    // split threshold
+        static constexpr uint32_t PRUNE_INTERVAL  = 256;   // ticks
 
 
 
@@ -109,6 +98,7 @@ class WorldGrid
         Cell get_cell(int x, int y) const;
         // bool = happened : error
         bool set_cell(int x, int y, uint16_t type_id, uint8_t density, uint8_t state_flags);
+
 
 
         static Coord coord_for(const Vec2& p, int level = 0)
@@ -210,6 +200,10 @@ class WorldGrid
         void movePlayer(Vec2 input, bool jump_pressed, double deltaTime);
         void processPlayerInputs(const PlayerInput& pi);
         const Player& getPlayer() const {return player;}
+
+        const std::unordered_map<Coord, Bucket, CoordHash>& getBuckets() const {return buckets_;}
+        bool hasActiveBuckets() {return buckets_active_;}
+        int getNumEntities() {return entities_.size();}
 
 
 

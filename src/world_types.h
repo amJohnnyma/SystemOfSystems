@@ -268,6 +268,15 @@ struct PlayerInput
 
 };
 
+struct BucketEntry { uint32_t id; float min_x, min_y, max_x, max_y; };  // bounds cached, so no entities_ lookups
+
+struct Bucket
+{
+    std::vector<BucketEntry> entities;
+    bool split = false;          // true if any entities were pushed down to children
+    uint32_t last_used = 0;      // for pruning
+};
+
 
 
 

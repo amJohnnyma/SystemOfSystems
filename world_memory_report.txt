@@ -6,7 +6,7 @@ Inline WorldGrid object: 1072 bytes
 
 world_cells_ heap                          928168 bytes         0.885 MiB
 placed_cells_ heap                         928168 bytes         0.885 MiB
-mesh heap                                 8813304 bytes         8.405 MiB
+mesh heap                                 8840232 bytes         8.431 MiB
 dirty_chunk_indices_ heap                     132 bytes         0.000 MiB
 chunk_is_dirty_ heap                           33 bytes         0.000 MiB
 ThreadPool inline object                      208 bytes         0.000 MiB
@@ -14,19 +14,19 @@ structures_ heap                                8 bytes         0.000 MiB
 tick_structures_ heap                           0 bytes         0.000 MiB
 structure_registry_ heap                    41504 bytes         0.040 MiB
 entity_registry_ heap                         304 bytes         0.000 MiB
-entities_ heap                                704 bytes         0.001 MiB
-tick_entities_ heap                            32 bytes         0.000 MiB
+entities_ heap                            1226144 bytes         1.169 MiB
+tick_entities_ heap                         65536 bytes         0.062 MiB
 player nested heap                            915 bytes         0.001 MiB
 
 ============================================
-ESTIMATED ACCOUNTED MEMORY: 10714552 bytes (10.218 MiB)
+ESTIMATED ACCOUNTED MEMORY: 12032424 bytes (11.475 MiB)
 ============================================
 
 CONTAINER COUNTS
 World cells: 116021
 Placed cells: 116021
 Chunks: 33
-Entities: 5
+Entities: 9533
 Entity types: 5
 Structures: 0
 Structure types: 258

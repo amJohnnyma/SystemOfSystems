@@ -46,13 +46,10 @@ class Entity
 
         EntityBounds getBounds() const
         {
-            return
-            {
-                s_.x_smooth,
-                s_.y_smooth,
-                s_.x_smooth + static_cast<float>(type_->width),
-                s_.y_smooth - static_cast<float>(type_->height)
-            };
+            const float w = static_cast<float>(type_->width);
+            const float h = static_cast<float>(type_->height);
+            return { s_.x_smooth,     s_.y_smooth + 1.0f - h,
+                s_.x_smooth + w, s_.y_smooth + 1.0f };   // min_x, min_y, max_x, max_y
         }
 
         void setInstanceID(int id)

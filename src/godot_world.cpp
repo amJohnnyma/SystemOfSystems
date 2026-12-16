@@ -57,6 +57,7 @@ void GodotSimulation::_bind_methods() {
             D_METHOD("getWorldDefaults"),
             &GodotSimulation::getWorldDefaults
             );
+    ADD_SIGNAL(MethodInfo("bucket_debug_event", godot::PropertyInfo(godot::Variant::ARRAY, "buckets")));
 
 }
 
@@ -67,6 +68,7 @@ void GodotSimulation::trigger_test_signal(const godot::String &msg)
 {
     emit_signal("test_signal_event", msg);
 }
+
 
 godot::Dictionary GodotSimulation::getWorldDefaults() const
 {
@@ -520,6 +522,13 @@ void GodotSimulation::_process(double delta)
         ? Clock::now() : Clock::time_point{};
 
     uint32_t flags = world_grid_.tick(delta);
+/*
+const auto s = world_grid_.getBucketStats();
+godot::String tmp = godot::String("flags={0} tick_ents={1} map_ents={2} buckets={3} split={4} max={5} active={6}")
+    .format(godot::Array::make((int64_t)flags, (int64_t)s.tick_entities, (int64_t)s.entities_map,
+                               (int64_t)s.buckets, (int64_t)s.split_buckets, (int64_t)s.max_in_bucket, s.active));
+emit_signal("test_signal_event", tmp);
+*/
 
 
     const auto t1 = profiling_enabled
@@ -528,6 +537,32 @@ void GodotSimulation::_process(double delta)
     if (flags & TickFlags::MESH_UPDATE)
     {
         update_godot_mesh_signal();
+    }
+
+
+    if(flags & TickFlags::ENTITY_BUCKET_UPDATE)
+    {
+
+        const std::unordered_map<Coord, Bucket, CoordHash>& buckets = world_grid_.getBuckets();
+
+        godot::Array data;
+        for (const auto& [c, b] : buckets)
+        {
+            if (b.entities.empty() && !b.split) continue;
+
+            const float size = WorldGrid::BASE_CELL * static_cast<float>(1 << c.level);
+
+            godot::Dictionary bucket;
+            bucket["rect"]  = godot::Rect2(c.x * size, c.y * size, size, size);
+            bucket["level"] = c.level;
+            bucket["count"] = static_cast<int64_t>(b.entities.size());
+            bucket["split"] = b.split;
+            data.push_back(bucket);
+
+        }
+
+        emit_signal("bucket_debug_event", data);
+
     }
 
 
@@ -587,6 +622,8 @@ void GodotSimulation::_process(double delta)
 
 
     }
+
+
 }
 godot::Dictionary
 GodotSimulation::getEntityTransformsForRendering() const

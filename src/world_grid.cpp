@@ -694,33 +694,8 @@ uint32_t WorldGrid::tick(double deltaTime)
     }
 
 
-    /*
-
-       if (time_accumulator_ >= spawn_interval_)
-       {
-       time_accumulator_ -= spawn_interval_;
-
-       }
-    // 2. Check if counter/interval is reached (e.g., every 2 seconds)
-    if (time_accumulator_ >= spawn_interval_)
-    {
-    time_accumulator_ -= spawn_interval_; // Reset/subtract interval
-
-    // 3. Generate random coordinates on the map
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_int_distribution<int> dist_x(0, world_x_- 1);
-    std::uniform_int_distribution<int> dist_y(0, world_y_- 1);
-
-    int random_x = dist_x(gen);
-    int random_y = dist_y(gen);
-
-    // 4. Place structure ID 5 at the random location
-    placeStructure(random_x, random_y, 5);
-    active_flags |= TickFlags::MESH_UPDATE;
-    }
-    */
-
+    rebuild_entity_buckets();
+    if (buckets_active_) active_flags |= TickFlags::ENTITY_BUCKET_UPDATE;
     //temporary test for deleting blocks on player attack hitboxes
     // This should only happen if the player has hitbox bounds
     const std::vector<AttackHitBoxBounds>& boxes = player.consumeAttackHitboxBounds(item_registry_);
@@ -742,8 +717,7 @@ uint32_t WorldGrid::tick(double deltaTime)
 
         active_flags |= TickFlags::MESH_UPDATE;
     }
-    rebuild_entity_buckets();
-    if (buckets_active_) active_flags |= TickFlags::ENTITY_BUCKET_UPDATE;
+    
     return active_flags;
 
 }
@@ -751,7 +725,7 @@ uint32_t WorldGrid::tick(double deltaTime)
 
 void WorldGrid::rebuild_entity_buckets()
 {
-    if (entities_.size() < required_entities_for_buckets)
+    if (tick_entities_.size() < required_entities_for_buckets)
     {
         if (buckets_active_) { buckets_.clear(); buckets_active_ = false; }
         return;   // callers fall back to a linear scan
@@ -769,9 +743,9 @@ void WorldGrid::rebuild_entity_buckets()
     split_stack_.clear();
 
     // Phase 1: put every entity into the root-level cells it overlaps
-    for (const auto& [id, ent] : entities_)
+    for (const auto& id : tick_entities_)
     {
-        const EntityBounds bd = ent.getBounds();
+        const EntityBounds bd = entities_.at(id).getBounds();
         const BucketEntry entry{ id, bd.min_x, bd.min_y, bd.max_x, bd.max_y };
 
         const Coord lo = coord_for({bd.min_x, bd.min_y}, MAX_BUCKET_LEVEL);
