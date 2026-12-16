@@ -701,36 +701,60 @@ uint32_t WorldGrid::tick(double deltaTime)
     const std::vector<AttackHitBoxBounds>& boxes = player.consumeAttackHitboxBounds(item_registry_);
     if (boxes.size() <= 0) return active_flags;
 
-for (const AttackHitBoxBounds& box : boxes)
-{
-    if (box.bottomLeft == box.topRight) continue;
+    hits.clear();
+    hits_to_delete.clear();
 
-    const float b_min_x = std::min(box.bottomLeft.x, box.topRight.x);
-    const float b_max_x = std::max(box.bottomLeft.x, box.topRight.x);
-    const float b_min_y = std::min(box.bottomLeft.y, box.topRight.y);
-    const float b_max_y = std::max(box.bottomLeft.y, box.topRight.y);
-
-    if (buckets_active_)
-        queryBuckets(b_min_x, b_min_y, b_max_x, b_max_y, hits);
-    else
-        queryLinear(b_min_x, b_min_y, b_max_x, b_max_y, hits);   // your old scan, see below
-}
-
-if (hits.empty()) return active_flags;
-
-// An entity can sit in several root cells, so dedupe
-std::sort(hits.begin(), hits.end());
-hits.erase(std::unique(hits.begin(), hits.end()), hits.end());
-
-for (uint32_t id : hits)
-    entities_.erase(id);
-
-tick_entities_.erase(
-    std::remove_if(tick_entities_.begin(), tick_entities_.end(), [&](uint32_t id)
+    for (const AttackHitBoxBounds& box : boxes)
     {
-        return std::binary_search(hits.begin(), hits.end(), id);
-    }),
-    tick_entities_.end());
+        if (box.bottomLeft == box.topRight) continue;
+
+        const float b_min_x = std::min(box.bottomLeft.x, box.topRight.x);
+        const float b_max_x = std::max(box.bottomLeft.x, box.topRight.x);
+        const float b_min_y = std::min(box.bottomLeft.y, box.topRight.y);
+        const float b_max_y = std::max(box.bottomLeft.y, box.topRight.y);
+
+        if (buckets_active_)
+            queryBuckets(b_min_x, b_min_y, b_max_x, b_max_y, hits);
+        else
+            queryLinear(b_min_x, b_min_y, b_max_x, b_max_y, hits);   
+    }
+
+    if (hits.empty()) return active_flags; // no hits
+
+    // An entity can sit in several root cells, so dedupe
+    std::sort(hits.begin(), hits.end());
+    hits.erase(std::unique(hits.begin(), hits.end()), hits.end());
+
+    for (uint32_t id : hits)
+    {
+        switch(entities_.at(id).takeHit())
+        {
+            // check entity takeHit function for specifics
+            case HitResult::Killed:
+                hits_to_delete.push_back(id);
+                break;
+
+            case HitResult::Ignored: 
+                break;
+
+            case HitResult::Survived:
+                break;
+
+        }
+    }
+    for (uint32_t id : hits_to_delete)
+    {
+
+        entities_.erase(id);
+
+        tick_entities_.erase(
+            std::remove_if(tick_entities_.begin(), tick_entities_.end(), [&](uint32_t id)
+                {
+                return std::binary_search(hits_to_delete.begin(),hits_to_delete.end(), id);
+                }),
+            tick_entities_.end());
+
+    }
 
     /*
        for (const AttackHitBoxBounds& box : boxes)
@@ -846,7 +870,7 @@ void WorldGrid::rebuild_entity_buckets()
     buckets_active_ = true;
 }
 void WorldGrid::queryBuckets(float min_x, float min_y, float max_x, float max_y,
-                             std::vector<uint32_t>& out) const
+        std::vector<uint32_t>& out) const
 {
     query_stack_.clear();
 
@@ -872,7 +896,7 @@ void WorldGrid::queryBuckets(float min_x, float min_y, float max_x, float max_y,
             const float e_min_y = std::min(e.min_y, e.max_y);
             const float e_max_y = std::max(e.min_y, e.max_y);
             if (e.min_x < max_x && e.max_x > min_x &&
-                e_min_y < max_y && e_max_y > min_y)
+                    e_min_y < max_y && e_max_y > min_y)
                 out.push_back(e.id);
         }
 
@@ -894,7 +918,7 @@ void WorldGrid::queryBuckets(float min_x, float min_y, float max_x, float max_y,
 }
 
 void WorldGrid::queryLinear(float min_x, float min_y, float max_x, float max_y,
-                            std::vector<uint32_t>& out) const
+        std::vector<uint32_t>& out) const
 {
     for (const uint32_t id : tick_entities_)
     {
@@ -910,7 +934,7 @@ void WorldGrid::queryLinear(float min_x, float min_y, float max_x, float max_y,
         const float e_max_y = std::max(eb.min_y, eb.max_y);
 
         if (e_min_x < max_x && e_max_x > min_x &&
-            e_min_y < max_y && e_max_y > min_y)
+                e_min_y < max_y && e_max_y > min_y)
         {
             out.push_back(id);
         }

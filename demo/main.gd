@@ -240,8 +240,8 @@ func _ready() -> void:
 	#world.placeEntity(320,10,2)
 	#world.placeEntity(330,10,3)
 	#world.placeEntity(340,10,4)
-	for i in range(10000):
-		world.placeEntity(randi_range(1, 320),10,1)
+	for i in range(500):
+		world.placeEntity(randi_range(450, 639),10,1)
 	#world.placeEntity(620,10, 5)
 
 func _create_hand_socket():
@@ -1082,6 +1082,7 @@ func _on_required_entity_update(
 
 	var debug_buffer: PackedFloat32Array = debug_data["buffer"]
 	var debug_count: int = debug_buffer.size() / 12
+	print(debug_count)
 
 	if debug_count == 0:
 		debug_mm.instance_count = 0

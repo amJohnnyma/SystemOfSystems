@@ -64,6 +64,7 @@ class WorldGrid
 
 
         std::vector<uint32_t> hits;  
+        std::vector<uint32_t> hits_to_delete;
         std::unordered_map<Coord, Bucket, CoordHash> buckets_;
         std::vector<Coord> split_stack_;                   // scratch, keeps capacity
         mutable std::vector<Coord> query_stack_;           // scratch for queries

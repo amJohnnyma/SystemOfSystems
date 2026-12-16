@@ -43,6 +43,7 @@ class Entity
         bool isFacingRight() const {return s_.facingRight;}
         void changeState(std::string state); 
         std::size_t getMemoryUsage() const;
+        HitResult takeHit() {return HitResult::Killed;}
 
         EntityBounds getBounds() const
         {

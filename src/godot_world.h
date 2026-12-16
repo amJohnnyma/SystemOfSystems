@@ -21,6 +21,7 @@ class GodotSimulation : public Node {
 private:
     WorldGrid world_grid_; // Holds your pure C++ object
     godot::Dictionary entity_render_configs_;
+    bool bucket_debug_was_active_ = false; // temporary
 
 protected:
     static void _bind_methods();

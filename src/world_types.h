@@ -277,6 +277,13 @@ struct Bucket
     uint32_t last_used = 0;      // for pruning
 };
 
+enum class HitResult
+{
+    Ignored,
+    Survived,
+    Killed
+};
+
 
 
 

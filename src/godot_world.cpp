@@ -539,8 +539,8 @@ emit_signal("test_signal_event", tmp);
         update_godot_mesh_signal();
     }
 
-
-    if(flags & TickFlags::ENTITY_BUCKET_UPDATE)
+    const bool buckets_on = (flags & TickFlags::ENTITY_BUCKET_UPDATE) != 0;
+    if (buckets_on)
     {
 
         const std::unordered_map<Coord, Bucket, CoordHash>& buckets = world_grid_.getBuckets();
@@ -560,10 +560,13 @@ emit_signal("test_signal_event", tmp);
             data.push_back(bucket);
 
         }
-
         emit_signal("bucket_debug_event", data);
-
     }
+    else if (bucket_debug_was_active_)
+    {
+        emit_signal("bucket_debug_event", godot::Array());   // clears the overlay
+    }
+    bucket_debug_was_active_ = buckets_on;
 
 
     const auto t2 = profiling_enabled
