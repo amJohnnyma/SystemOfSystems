@@ -209,8 +209,8 @@ void WorldGrid::init(int x_size, int y_size, int g_size, float t)
     const auto& settings = GameSettings::Instance();
     // Copy a small, immutable settings struct once before launching workers.
     pool_ = std::make_unique<ThreadPool>(
-        settings.performance.thread_pool_workers
-    );
+            settings.performance.thread_pool_workers
+            );
 
     int numChunks = num_chunk_x * num_chunk_y;
     mesh.resize(numChunks);
@@ -269,7 +269,7 @@ void WorldGrid::init(int x_size, int y_size, int g_size, float t)
         JsonLoader::Instance().Get("game/structure_atlases.json");
     const size_t structure_item_count =
         ItemRegistryLoader::registerStructureItems(
-            item_registry_, structure_registry_, block_atlases_json);
+                item_registry_, structure_registry_, block_atlases_json);
 
     // Step 1: Load attack.json into a lookup map
     std::unordered_map<std::string, attack> attacks_memory;
@@ -356,7 +356,7 @@ void WorldGrid::init(int x_size, int y_size, int g_size, float t)
     // No terrain JSON lookups or rendering operations occur inside workers.
     TerrainGenerator generator(settings.terrain);
     generation_data_ = generator.generate(
-        world_cells_, world_x_, world_y_, chunk_size_, pool_.get());
+            world_cells_, world_x_, world_y_, chunk_size_, pool_.get());
 
     // Structures are optional and proposed only AFTER terrain is complete.
     // The existing WorldGrid placement API owns structure creation/registration.
@@ -367,9 +367,9 @@ void WorldGrid::init(int x_size, int y_size, int g_size, float t)
         const auto& st = it->second.getTemplate();
         // A proposal is only valid if its configured footprint matches the registry.
         if (st.x_width != placement.footprint_width ||
-            st.y_width != placement.footprint_height) continue;
+                st.y_width != placement.footprint_height) continue;
         placeStructure(placement.x, placement.y,
-                       static_cast<int>(placement.structure_id));
+                static_cast<int>(placement.structure_id));
     }
 
     chunk_is_dirty_.assign(numChunks, 1);
@@ -525,22 +525,22 @@ void WorldGrid::processPlayerInputs(const PlayerInput& pi)
 
     WorldEventContext worldCtx {
         .world_cells = world_cells_,
-        .world_x = world_x_,
-        .world_y = world_y_,
-        .threshold = threshold
+            .world_x = world_x_,
+            .world_y = world_y_,
+            .threshold = threshold
     };
     PlayerTickContext playerCtx {
         .deltaTime = pi.deltaTime,
             .world = worldCtx
     };
     player.tick(playerCtx);
-    
+
 }
 
 uint32_t WorldGrid::tick(double deltaTime)
 {
 
-   // updateMesh();
+    // updateMesh();
     // could be parallel
     //   for(uint32_t sID : tick_structures_)
     {
@@ -701,23 +701,55 @@ uint32_t WorldGrid::tick(double deltaTime)
     const std::vector<AttackHitBoxBounds>& boxes = player.consumeAttackHitboxBounds(item_registry_);
     if (boxes.size() <= 0) return active_flags;
 
-    for (const AttackHitBoxBounds& box : boxes)
-    {
-        if (box.bottomLeft == box.topRight) continue;
-        const float center_x = (box.bottomLeft.x + box.topRight.x) * 0.5f;
-        const float center_y = (box.bottomLeft.y + box.topRight.y) * 0.5f;
-        const float radius = box.bottomLeft.y - box.topRight.y; // hitbox height
-        set_density(
-                static_cast<int>(std::floor(center_x)),
-                static_cast<int>(std::floor(center_y)),
-                radius,
-                -255.f,
-                0
-                );
+for (const AttackHitBoxBounds& box : boxes)
+{
+    if (box.bottomLeft == box.topRight) continue;
 
-        active_flags |= TickFlags::MESH_UPDATE;
-    }
-    
+    const float b_min_x = std::min(box.bottomLeft.x, box.topRight.x);
+    const float b_max_x = std::max(box.bottomLeft.x, box.topRight.x);
+    const float b_min_y = std::min(box.bottomLeft.y, box.topRight.y);
+    const float b_max_y = std::max(box.bottomLeft.y, box.topRight.y);
+
+    if (buckets_active_)
+        queryBuckets(b_min_x, b_min_y, b_max_x, b_max_y, hits);
+    else
+        queryLinear(b_min_x, b_min_y, b_max_x, b_max_y, hits);   // your old scan, see below
+}
+
+if (hits.empty()) return active_flags;
+
+// An entity can sit in several root cells, so dedupe
+std::sort(hits.begin(), hits.end());
+hits.erase(std::unique(hits.begin(), hits.end()), hits.end());
+
+for (uint32_t id : hits)
+    entities_.erase(id);
+
+tick_entities_.erase(
+    std::remove_if(tick_entities_.begin(), tick_entities_.end(), [&](uint32_t id)
+    {
+        return std::binary_search(hits.begin(), hits.end(), id);
+    }),
+    tick_entities_.end());
+
+    /*
+       for (const AttackHitBoxBounds& box : boxes)
+       {
+       if (box.bottomLeft == box.topRight) continue;
+       const float center_x = (box.bottomLeft.x + box.topRight.x) * 0.5f;
+       const float center_y = (box.bottomLeft.y + box.topRight.y) * 0.5f;
+       const float radius = box.bottomLeft.y - box.topRight.y; // hitbox height
+       set_density(
+       static_cast<int>(std::floor(center_x)),
+       static_cast<int>(std::floor(center_y)),
+       radius,
+       -255.f,
+       0
+       );
+
+       active_flags |= TickFlags::MESH_UPDATE;
+       }
+       */
     return active_flags;
 
 }
@@ -813,62 +845,76 @@ void WorldGrid::rebuild_entity_buckets()
 
     buckets_active_ = true;
 }
-void WorldGrid::query_entities_in_rect(const Vec2& min, const Vec2& max,
-                                       std::vector<uint32_t>& out) const
+void WorldGrid::queryBuckets(float min_x, float min_y, float max_x, float max_y,
+                             std::vector<uint32_t>& out) const
 {
-    out.clear();
-
-    if (!buckets_active_)
-    {
-        for (const auto& [id, ent] : entities_)
-        {
-            const EntityBounds b = ent.getBounds();
-            if (b.min_x > max.x || b.max_x < min.x || b.min_y > max.y || b.max_y < min.y) continue;
-            out.push_back(id);
-        }
-        return;
-    }
-
     query_stack_.clear();
 
-    const Coord rlo = coord_for(min, MAX_BUCKET_LEVEL);
-    const Coord rhi = coord_for(max, MAX_BUCKET_LEVEL);
-    for (int y = rlo.y; y <= rhi.y; ++y)
-        for (int x = rlo.x; x <= rhi.x; ++x)
-            query_stack_.push_back({ x, y, MAX_BUCKET_LEVEL });
+    // Seed with the root cells the box overlaps
+    const Coord lo = coord_for({min_x, min_y}, MAX_BUCKET_LEVEL);
+    const Coord hi = coord_for({max_x, max_y}, MAX_BUCKET_LEVEL);
+    for (int y = lo.y; y <= hi.y; ++y)
+        for (int x = lo.x; x <= hi.x; ++x)
+            query_stack_.push_back({x, y, MAX_BUCKET_LEVEL});
 
     while (!query_stack_.empty())
     {
         const Coord c = query_stack_.back();
         query_stack_.pop_back();
 
-        const auto it = buckets_.find(c);
-        if (it == buckets_.end()) continue;               // empty region: costs one failed lookup
+        auto it = buckets_.find(c);
+        if (it == buckets_.end()) continue;           // pruned or never created
         const Bucket& b = it->second;
 
-        for (const BucketEntry& e : b.entities)           // exact AABB test, no entities_ lookup
+        // Test cached bounds, with no entities_ lookups
+        for (const BucketEntry& e : b.entities)
         {
-            if (e.min_x > max.x || e.max_x < min.x || e.min_y > max.y || e.max_y < min.y) continue;
-            out.push_back(e.id);
+            const float e_min_y = std::min(e.min_y, e.max_y);
+            const float e_max_y = std::max(e.min_y, e.max_y);
+            if (e.min_x < max_x && e.max_x > min_x &&
+                e_min_y < max_y && e_max_y > min_y)
+                out.push_back(e.id);
         }
 
-        if (!b.split) continue;
+        // Descend only into children the box touches, clamped to this parent's 2x2 children
+        if (b.split && c.level > 0)
+        {
+            const int cl = c.level - 1;
+            const Coord clo = coord_for({min_x, min_y}, cl);
+            const Coord chi = coord_for({max_x, max_y}, cl);
 
-        const int cl = c.level - 1;
-        const Coord lo = coord_for(min, cl);
-        const Coord hi = coord_for(max, cl);
-        for (int dy = 0; dy < 2; ++dy)
-            for (int dx = 0; dx < 2; ++dx)
-            {
-                const int cx = c.x * 2 + dx, cy = c.y * 2 + dy;
-                if (cx < lo.x || cx > hi.x || cy < lo.y || cy > hi.y) continue;
-                query_stack_.push_back({ cx, cy, cl });
-            }
+            const int x0 = std::max(clo.x, c.x * 2), x1 = std::min(chi.x, c.x * 2 + 1);
+            const int y0 = std::max(clo.y, c.y * 2), y1 = std::min(chi.y, c.y * 2 + 1);
+
+            for (int y = y0; y <= y1; ++y)
+                for (int x = x0; x <= x1; ++x)
+                    query_stack_.push_back({x, y, cl});
+        }
     }
+}
 
-    // only entities spanning several root cells can appear twice
-    std::sort(out.begin(), out.end());
-    out.erase(std::unique(out.begin(), out.end()), out.end());
+void WorldGrid::queryLinear(float min_x, float min_y, float max_x, float max_y,
+                            std::vector<uint32_t>& out) const
+{
+    for (const uint32_t id : tick_entities_)
+    {
+        const auto it = entities_.find(id);
+        if (it == entities_.end()) continue;          // stale id
+
+        const EntityBounds eb = it->second.getBounds();
+
+        // normalise so it works whichever way Y is ordered
+        const float e_min_x = std::min(eb.min_x, eb.max_x);
+        const float e_max_x = std::max(eb.min_x, eb.max_x);
+        const float e_min_y = std::min(eb.min_y, eb.max_y);
+        const float e_max_y = std::max(eb.min_y, eb.max_y);
+
+        if (e_min_x < max_x && e_max_x > min_x &&
+            e_min_y < max_y && e_max_y > min_y)
+        {
+            out.push_back(id);
+        }
+    }
 }
 
 struct_template WorldGrid::selectStructure(int x, int y)
@@ -1107,7 +1153,7 @@ namespace
 
         for (const Cell& cell : cells)
         {
-           // bytes += cell.entities_on_cell_uID.capacity()
+            // bytes += cell.entities_on_cell_uID.capacity()
             //    * sizeof(int);
         }
 
@@ -1189,7 +1235,7 @@ WorldGrid::~WorldGrid()
         MemoryUsage::vectorHeap(world_cells_);
 
     for (const Cell& cell : world_cells_) continue;
-        //worldCellsBytes += MemoryUsage::dynamic(cell);
+    //worldCellsBytes += MemoryUsage::dynamic(cell);
 
     report("world_cells_ heap", worldCellsBytes);
 
@@ -1200,7 +1246,7 @@ WorldGrid::~WorldGrid()
         MemoryUsage::vectorHeap(placed_cells_);
 
     for (const Cell& cell : placed_cells_) continue;
-        //placedCellsBytes += MemoryUsage::dynamic(cell);
+    //placedCellsBytes += MemoryUsage::dynamic(cell);
 
     report("placed_cells_ heap", placedCellsBytes);
 

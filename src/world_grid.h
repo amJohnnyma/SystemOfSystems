@@ -62,6 +62,8 @@ class WorldGrid
 
 
 
+
+        std::vector<uint32_t> hits;  
         std::unordered_map<Coord, Bucket, CoordHash> buckets_;
         std::vector<Coord> split_stack_;                   // scratch, keeps capacity
         mutable std::vector<Coord> query_stack_;           // scratch for queries
@@ -118,7 +120,12 @@ class WorldGrid
 
         void rebuild_entity_buckets();
 
-        void query_entities_in_rect(const Vec2& min, const Vec2& max, std::vector<uint32_t>& out) const;
+        void queryBuckets(float min_x, float min_y, float max_x, float max_y,
+                std::vector<uint32_t>& out) const;
+
+        void queryLinear(float min_x, float min_y, float max_x, float max_y,
+                std::vector<uint32_t>& out) const;
+
 
 
 
