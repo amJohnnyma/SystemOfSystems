@@ -2,72 +2,39 @@
 #define INVENTORY_H
 
 #include "item.h"
+#include "world_types.h"
 #include <cstdint>
 #include <cstddef>
 #include <vector>
 #include <algorithm>
 
-struct ItemStack
-{
-    // References an ItemDefinition in ItemRegistry.
-    // ID 0 is reserved for empty slots.
-    uint32_t item_id = 0;
 
-    // Number of identical items in this slot.
-    uint32_t count = 0;
-
-    // Unique identity when necessary, e.g. a specific sword.
-    // 0 means no unique identity is assigned.
-    uint64_t instance_uid = 0;
-
-    // Remaining durability, for nonstackable equipment.
-    uint32_t durability = 0;
-
-    bool empty() const
-    {
-        return item_id == 0 || count == 0;
-    }
-    ItemStack() = default;
-    ItemStack(const ItemStack&) = default;
-
-    ItemStack& operator=(const ItemStack& other)
-    {
-        if (this == &other) return *this; // self-assignment guard
-
-        item_id      = other.item_id;
-        count        = other.count;
-        instance_uid = other.instance_uid;
-        durability   = other.durability;
-        return *this;
-    }
-
-};
-
-// can be either open or matching, depends on the use
-struct ValidIndex
-{
-    std::vector<int> matching_indices;
-    int open_index = -1;
-};
 
 struct Inventory
 {
+// special slots (why no enum? idk)
+    static constexpr int QuickHotbar = -1;
+    static constexpr int QuickMain = -2;
+
+
+
     // All slots live in ONE vector.
     // Slots 0-8 are the hotbar by default.
     std::vector<ItemStack> slots;
 
     // Number of slots reserved for the hotbar.
-    size_t hotbar_size = 10;
+    size_t hotbar_size;
 
     // Currently selected hotbar position.
-    size_t selected_hotbar_slot = hotbar_size;
+    size_t selected_hotbar_slot;
 
     explicit Inventory(
             size_t slot_count = 54,
             size_t hotbar_count = 10
             )
         : slots(slot_count),
-        hotbar_size(std::min(slot_count, hotbar_count))
+        hotbar_size(std::min(slot_count, hotbar_count)),
+        selected_hotbar_slot(hotbar_size)
     {
     }
 
@@ -90,161 +57,110 @@ struct Inventory
     {
 
         if (is.empty()) return ItemStack();
-        ItemStack overflow = is;
 
-        ValidIndex vIdx;
+        const ItemDefinition& def = registry.at(is.item_id);
 
-        // first check for "quick insert" (find first open slot)
-        if (index == -1 || index == -2)
+        if (index >= 0)
         {
-            vIdx = findOpenIndex(index, is.item_id); 
-
-            if (vIdx.open_index == -1 && vIdx.matching_indices.empty())
-            {
-                // No space found
-                return overflow;
-            }
-
-            // insert matching first
-            for (const auto& idx : vIdx.matching_indices)
-            {
-                // RECURSIVE
-                ItemStack tmp = insertItem(overflow, idx, registry);
-                overflow = tmp;
-
-                if (overflow.count <= 0)
-                {
-                    return ItemStack();
-                }
-            }
-            // if there is still an overflow then insert into empty
-            if (vIdx.open_index != -1)
-            {
-                return insertItem(overflow, vIdx.open_index, registry);
-            }
-            return overflow;
-
-
-        }
-        else if (index >= 0 && index < slots.size())
-        {
-            return insert(is, index, registry);
+            return insertAt(is, static_cast<size_t>(index), def);
         }
 
-        return overflow;
+        if (index == QuickHotbar || index == QuickMain)
+        {
+            return quickInsert(is, index, def);
+        }
 
-
-
+        return is; // invalid index nothing placed
 
     }
 
+    private:
+    bool isHotbarSlot(size_t index) const {return index < hotbar_size;}
 
-
-    // IN RECURSIVE CALLS
-    ItemStack insert(const ItemStack& is, int index, const ItemRegistry& registry)
+    // may this stack be placed in this slot at all
+    // Add new rules here
+    bool canPlace(size_t index, const ItemDefinition& def) const
     {
-        // Merge
-        if (slots[index].item_id == is.item_id)
-        {
-            return merge(is, index, registry);
-        }
-        // no item in slot just insert
-        else if (slots[index].item_id == 0)
-        {
-            return insertIntoEmpty(is, index, registry);
-        }
+        if (isHotbarSlot(index) && !def.can_go_hotbar) return false;
+        // New rule example:
+        // e.g. if (isArmorSlot(index) && def.category != ItemCategory::Armor) return false;
+        return true;
+    }
 
-        if (index < hotbar_size && !itemCanGoHotbar(is.item_id, registry)) return is;
-        if (is.count > registry.at(is.item_id).max_stack) return is;
+    bool canMerge(const ItemStack& slot, const ItemStack& incoming) const
+    {
+        return slot.item_id == incoming.item_id;
+        // examples of more rules
+        // && slot.instance_uid == 0 && incoming.instance_uid == 0
+        // cannot merge if item uses durability 
+    }
 
-// theres already an item in this slot so switch
-        ItemStack curr = slots[index];
-        slots[index] = is;        
-
-        return curr; 
+    bool canSwap(size_t index, const ItemStack& incoming, const ItemDefinition& def) const
+    {
+        return canPlace(index, def) && incoming.count <= def.max_stack;
     }
 
 
-    ItemStack merge(const ItemStack& is, int index, const ItemRegistry& registry)
+    ItemStack placeInto(size_t index, const ItemStack& is, const ItemDefinition& def)
     {
         ItemStack& slot = slots[index];
-        if (index < hotbar_size && !itemCanGoHotbar(is.item_id, registry))
-        {
-            return is;
-        }
 
-        const uint32_t max_stack = registry.at(is.item_id).max_stack;
-        const uint32_t space = max_stack > slot.count ? max_stack - slot.count : 0;
+        if (!canPlace(index, def)) return is;
+        if (!slot.empty() && !canMerge(slot,is)) return is;
+
+        const uint32_t current = slot.empty() ? 0 : slot.count;
+        const uint32_t space = def.max_stack > current ? def.max_stack - current : 0;
         const uint32_t moved = std::min(is.count, space);
 
-        slot.count += moved;
-        ItemStack overflow = is;
-        overflow.count -= moved;
-        return overflow.count == 0 ? ItemStack() : overflow;
-    }
+        if (moved == 0) return is;
 
-    ItemStack insertIntoEmpty(const ItemStack& is, int index, const ItemRegistry& registry)
-    {
-
-        if (index < hotbar_size && !itemCanGoHotbar(is.item_id, registry))
-        {
-            return is;
-        }
-
-        const uint32_t moved = std::min(is.count, registry.at(is.item_id).max_stack);
-
-        slots[index] = is;
-        slots[index].count = moved;
+        if (slot.empty()) slot = is;
+        slot.count = current + moved;
 
         ItemStack rest = is;
         rest.count -= moved;
-        return rest.count == 0 ? ItemStack() : rest;
+        return rest.empty() ? ItemStack() : rest;
     }
 
-
-    ValidIndex findOpenIndex(int type, uint32_t item_id)
+    ItemStack insertAt(const ItemStack& is, size_t index, const ItemDefinition& def)
     {
-        ValidIndex ret;
-        ret.matching_indices = {};
-        ret.open_index= -1;
-        // Searches for hotbar slot
-        if (type == -1)
+        if (index >= slots.size()) return is;
+
+        ItemStack& slot = slots[index];
+
+        // occupied by something that cant merge
+        if (!slot.empty() && !canMerge(slot,is))
         {
-            for (int i = 0; i < hotbar_size; i ++)
+            if (!canSwap(index, is, def)) return is;
+
+            ItemStack displaced = slot;
+            slot = is;
+            return displaced;
+        }
+
+        return placeInto(index, is, def);
+    }
+
+    ItemStack quickInsert(ItemStack is, int mode, const ItemDefinition& def)
+    {
+        const size_t begin = (mode == QuickHotbar) ? 0 : hotbar_size;
+        const size_t end = (mode == QuickHotbar) ? hotbar_size : slots.size();
+
+        for (int pass = 0; pass < 2 && !is.empty(); pass++)
+        {
+            const bool want_empty = (pass == 1);
+
+            for (size_t i = begin; i < end && !is.empty(); i ++)
             {
-                if (slots[i].item_id == item_id)
-                {
-                    ret.matching_indices.push_back(i);
-                }
-                if (slots[i].empty() && ret.open_index == -1)
-                {
-                    ret.open_index = i;
-                }
+                if (slots[i].empty() != want_empty) continue;
+                is = placeInto(i, is, def);
             }
         }
-        // Searches for non hotbar slot
-        else if (type == -2)
-        {
 
-            for (int i = hotbar_size; i < slots.size(); i ++)
-            {
-                if (slots[i].item_id == item_id)
-                {
-                    ret.matching_indices.push_back(i);
-                }
-                if (slots[i].item_id == 0 && ret.open_index == -1)
-                {
-                    ret.open_index = i;
-                }
-            }
-        }
-        return ret; // returns an empty struct on failed conditions
+        return is.empty() ? ItemStack() : is;
     }
+    
 
-    const bool itemCanGoHotbar(uint32_t ID, const ItemRegistry& registry)
-    {
-        return registry.at(ID).can_go_hotbar;
-    }
 };
 
 #endif

@@ -12,7 +12,12 @@
     "size": [1.5, 3],
     "visualPixelsPerCell": 16.3,
     "visualPivot": [0.5, 0.0],
-	"startingHotbar":[0,0,561,562,563,0,0,0,0,0],
+	"startingInventory": [
+	    { "slot": 2, "id": 561 },
+	    { "slot": 3, "id": 562 },
+	    { "slot": 4, "id": 563, "count": 1, "durability": 40 },
+	    { "slot": 12, "id": 101, "count": 64 }
+	],
 
     "sprites": {
         "idle": {

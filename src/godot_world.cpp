@@ -58,7 +58,7 @@ void GodotSimulation::_bind_methods() {
             &GodotSimulation::getWorldDefaults
             );
     ADD_SIGNAL(MethodInfo("bucket_debug_event", godot::PropertyInfo(godot::Variant::ARRAY, "buckets")));
-ClassDB::bind_method(D_METHOD("set_debug_enabled", "enabled"), &GodotSimulation::setDebugEnabled);
+    ClassDB::bind_method(D_METHOD("set_debug_enabled", "enabled"), &GodotSimulation::setDebugEnabled);
 
 }
 
@@ -521,13 +521,13 @@ void GodotSimulation::_process(double delta)
         ? Clock::now() : Clock::time_point{};
 
     uint32_t flags = world_grid_.tick(delta);
-/*
-const auto s = world_grid_.getBucketStats();
-godot::String tmp = godot::String("flags={0} tick_ents={1} map_ents={2} buckets={3} split={4} max={5} active={6}")
-    .format(godot::Array::make((int64_t)flags, (int64_t)s.tick_entities, (int64_t)s.entities_map,
-                               (int64_t)s.buckets, (int64_t)s.split_buckets, (int64_t)s.max_in_bucket, s.active));
-emit_signal("test_signal_event", tmp);
-*/
+    /*
+       const auto s = world_grid_.getBucketStats();
+       godot::String tmp = godot::String("flags={0} tick_ents={1} map_ents={2} buckets={3} split={4} max={5} active={6}")
+       .format(godot::Array::make((int64_t)flags, (int64_t)s.tick_entities, (int64_t)s.entities_map,
+       (int64_t)s.buckets, (int64_t)s.split_buckets, (int64_t)s.max_in_bucket, s.active));
+       emit_signal("test_signal_event", tmp);
+       */
 
 
     const auto t1 = profiling_enabled
@@ -757,21 +757,38 @@ void GodotSimulation::createPlayer(godot::Dictionary data)
             data.get("spawnPosition", godot::Variant()),
             settings.spawnPosition
             );
-    // player starting hotbar
-    godot::Variant hotbar_value = data.get("startingHotbar", godot::Array());
-    if (hotbar_value.get_type() == godot::Variant::ARRAY)
+    // player starting inv
+    godot::Variant inv_value = data.get("startingInventory", godot::Array());
+    if (inv_value.get_type() == godot::Variant::ARRAY)
     {
-        godot::Array slots = hotbar_value;
-        for (int i =0; i < slots.size() && i < 10; i ++)
+        godot::Array entries = inv_value;
+        for (int i = 0; i < entries.size(); ++i)
         {
-            const double id = readNumber(slots[i], -1.0);
-            const bool valid = 
-                std::isfinite(id) &&
-                id >= 0.0 &&
-                id < 10000 &&
-                std::floor(id) == id;
+            if (entries[i].get_type() != godot::Variant::DICTIONARY) continue;
+            godot::Dictionary e = entries[i];
 
-            settings.startingHotbar.push_back(valid ? static_cast<uint32_t>(id) : 0u);
+            auto readUInt = [&](const char* key, double fallback, double max) -> double
+            {
+                const double v = readNumber(e.get(key, fallback), fallback);
+                const bool ok = std::isfinite(v) && v >= 0.0 && v < max && std::floor(v) == v;
+                return ok ? v : -1.0;
+            };
+
+            const double slot = readUInt("slot", -1.0, 100000);
+            const double id   = readUInt("id",   -1.0, 10000);
+            if (slot < 0 || id <= 0) continue;           // slot and id are required; id 0 is "empty"
+
+            const double count = readUInt("count", 1.0, 1000000);
+            const double dur   = readUInt("durability", -1.0, 1000000000);
+            const double uid   = readUInt("uid", 0.0, 9007199254740992.0);
+
+            StartingSlot s;
+            s.slot             = static_cast<size_t>(slot);
+            s.stack.item_id    = static_cast<uint32_t>(id);
+            s.stack.count      = count < 1 ? 1u : static_cast<uint32_t>(count);
+            s.stack.durability = dur < 0 ? UINT32_MAX : static_cast<uint32_t>(dur);
+            s.stack.instance_uid = static_cast<uint64_t>(uid < 0 ? 0 : uid);
+            settings.startingInventory.push_back(s);
         }
     }
 

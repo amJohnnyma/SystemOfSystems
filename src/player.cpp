@@ -320,16 +320,29 @@ std::vector<AttackHitBoxBounds> Player::consumeAttackHitboxBounds(const ItemRegi
 
 void Player::initializeInventory(const ItemRegistry& registry)
 {
-    const size_t count = std::min(inventory_.hotbar_size, ps.startingHotbar.size()); 
-    for (size_t i = 0; i < count; ++i) {
-        auto found = registry.find(ps.startingHotbar[i]); 
-        if (found == registry.end() || !found->second.can_go_hotbar) continue;
-        ItemStack& stack = inventory_.slots[i];
-        stack.item_id = found->first;
-        stack.count = 1;   
-        stack.durability = found->second.max_durability;
-    }  
-}  
+    for (ItemStack& s : inventory_.slots) s = ItemStack();
+
+    for (const StartingSlot& entry : ps.startingInventory)
+    {
+        if (entry.slot >= inventory_.slots.size()) continue;
+
+        const auto found = registry.find(entry.stack.item_id);
+        if (found == registry.end()) continue;               // item no longer exists
+        const ItemDefinition& def = found->second;
+
+        const bool in_hotbar = entry.slot < inventory_.hotbar_size;
+        if (in_hotbar && !def.can_go_hotbar) continue;
+
+        ItemStack stack = entry.stack;
+        stack.count = std::min(stack.count, def.max_stack);
+        stack.durability = (stack.durability == UINT32_MAX)
+            ? def.max_durability
+            : std::min(stack.durability, def.max_durability);
+
+        inventory_.slots[entry.slot] = stack;
+    }
+}
+
 void Player::selectHotbarSlot(int slot)  
 {        
     const size_t next = slot == -1

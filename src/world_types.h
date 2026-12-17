@@ -100,6 +100,47 @@ struct PlayerSpriteSettings
     // optional per-frame attack hitboxes
     std::unordered_map<int, std::vector<AttackHitboxData>> frameHitboxes;
 };
+
+struct ItemStack
+{
+    // References an ItemDefinition in ItemRegistry.
+    // ID 0 is reserved for empty slots.
+    uint32_t item_id = 0;
+
+    // Number of identical items in this slot.
+    uint32_t count = 0;
+
+    // Unique identity when necessary, e.g. a specific sword.
+    // 0 means no unique identity is assigned.
+    uint64_t instance_uid = 0;
+
+    // Remaining durability, for nonstackable equipment.
+    uint32_t durability = 0;
+
+    bool empty() const
+    {
+        return item_id == 0 || count == 0;
+    }
+    ItemStack() = default;
+    ItemStack(const ItemStack&) = default;
+
+    ItemStack& operator=(const ItemStack& other)
+    {
+        if (this == &other) return *this; // self-assignment guard
+
+        item_id      = other.item_id;
+        count        = other.count;
+        instance_uid = other.instance_uid;
+        durability   = other.durability;
+        return *this;
+    }
+
+};
+struct StartingSlot
+{
+    size_t    slot = 0;
+    ItemStack stack;
+};
 struct PlayerSettings
 {
     // General
@@ -121,7 +162,7 @@ struct PlayerSettings
     // Rendering
     std::unordered_map<std::string, PlayerSpriteSettings> sprites;
 
-    std::vector<uint32_t> startingHotbar;
+    std::vector<StartingSlot> startingInventory;
 };
 
 // Position is in CELL units, with x at the LEFT of the hitbox and y at
