@@ -653,14 +653,10 @@ func _on_player_data_updated(data: Dictionary) -> void:
 	var state := str(data["state"])                                                                                                                                                                                                         
 	var facing_right := bool(data["facingRight"])                                                                                                                                                                                           
 																																																											
-	if state != "idle":                                                                                                                                                                                                  
-		model_root.rotation_degrees.y = (                                                                                                                                                                                                     
-			SIDE_FACING_ANGLE if facing_right else -SIDE_FACING_ANGLE                                                                                                                                                                           
-		)                                                                                                                                                                                                                                     
-		player_visual.flip_h = false                                                                                                                                                                                                          
-	else:                                                                                                                                                                                                                                   
-		model_root.rotation_degrees.y = 0.0                                                                                                                                                                                                   
-		player_visual.flip_h = not facing_right
+	model_root.rotation_degrees.y = (
+	SIDE_FACING_ANGLE if facing_right else -SIDE_FACING_ANGLE
+	)
+	player_visual.flip_h = false
 
 
 func _update_player_debug_hitbox(data: Dictionary) -> void:

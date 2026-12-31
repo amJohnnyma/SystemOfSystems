@@ -533,7 +533,7 @@ void WorldGrid::processPlayerInputs(const PlayerInput& pi)
         .deltaTime = pi.deltaTime,
             .world = worldCtx
     };
-    player.tick(playerCtx);
+    player.tick(playerCtx, item_registry_);
 
 }
 

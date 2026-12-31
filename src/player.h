@@ -41,6 +41,8 @@ private:
 
     int last_applied_hitbox_frame_ = 1;
 
+    int current_attack_combo_ = 0; // 0 = first matching attack
+
 
 
     // Future:
@@ -48,6 +50,8 @@ private:
     // Attack patterns
     // Attack cooldowns
 
+private:
+    bool startAttack(const ItemDefinition& item, uint32_t item_id, size_t index);
 public:
     Player();
     Player(PlayerSettings ps);
@@ -60,7 +64,7 @@ std::size_t getMemoryUsage() const;
         bool jump_pressed
     );
 
-    void tick(const PlayerTickContext& ctx);
+    void tick(const PlayerTickContext& ctx,const ItemRegistry& item);
 
     void takeDamage(double damage);
     void takeHealing(double healing);

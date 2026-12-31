@@ -101,8 +101,32 @@ struct ItemHitboxFrame
     float angle_deg = 0.0f;
 };
 
+// "No action" marker for action indices.
+inline constexpr uint16_t kNoAction = UINT16_MAX;
+
+// A follow-up that can be chained from an action.
+struct ComboTransition
+{
+    std::string input = "primary";
+
+    // Id of the follow-up action, as written in JSON.
+    std::string next_id;
+    // Index into ItemDefinition::actions, resolved at load.
+    uint16_t next_index = kNoAction;
+
+    // When the input is accepted, in normalized attack time.
+    float window_start = 0.5f;
+    float window_end = 1.0f;
+};
+
 struct ItemAction
 {
+    // Unique within the item. Only needed for combo targets.
+    std::string id;
+    // False = only reachable through another action's combo.
+    bool combo_starter = true;
+    std::vector<ComboTransition> combos;
+
     std::string input = "primary";
     ItemActionType type = ItemActionType::Attack;
 
@@ -240,6 +264,9 @@ struct ItemUseState
     // Next event that has not yet been processed.
     // Prevents applying damage repeatedly.
     size_t next_event_index = 0;
+
+    // Combo step to start when this one finishes.
+    uint16_t queued_action = kNoAction;
 };
 
 

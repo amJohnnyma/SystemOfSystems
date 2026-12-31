@@ -78,7 +78,7 @@ void Player::moveTo(
 
 
 
-void Player::tick(const PlayerTickContext& ctx)
+void Player::tick(const PlayerTickContext& ctx,const ItemRegistry& items)
 {
     const float dt = static_cast<float>(ctx.deltaTime);
 
@@ -151,6 +151,13 @@ void Player::tick(const PlayerTickContext& ctx)
 
         if (animationProgress >= 1.0)
         {
+            const uint32_t id = active_attack_.item_id;
+            const uint16_t next = active_attack_.queued_action;
+            const auto item = items.find(id);
+
+            if (next != kNoAction && item != items.end() &&
+                    startAttack(item->second, id, next)) return;
+
             active_attack_.active = false;
             changeState("idle");
         }
@@ -196,32 +203,57 @@ void Player::takeHealing(double damage)
 {
 }
 
+bool Player::startAttack(const ItemDefinition& item, uint32_t item_id, size_t index)
+{
+    if (index >= item.actions.size()) return false;
+    const ItemAction& action = item.actions[index];
+    if (action.type != ItemActionType::Attack) return false;
+
+    const auto anim = item.animations.find(action.animation);
+    if (anim == item.animations.end() ||
+            anim->second.source.empty() || anim->second.clip.empty() ||
+            anim->second.duration <= 0.f) return false;
+
+    active_attack_ = {true, item_id, static_cast<uint32_t>(index), 0.f, 0};
+    active_attack_duration_ = anim->second.duration;
+    animationProgress = 0.0;
+    last_applied_hitbox_frame_ = -1;
+    changeState("primary_attack");
+    return true;
+}
+
 void Player::primaryAttack(const ItemRegistry& registry)
 {
-    if (active_attack_.active) return;
+    if (active_attack_.active)
+    {
+        const auto item = registry.find(active_attack_.item_id);
+        if (item == registry.end() ||
+                active_attack_.action_index >= item->second.actions.size()) return;
+
+        for (const ComboTransition& c : item->second.actions[active_attack_.action_index].combos)
+        {
+            if (c.input == "primary" && animationProgress >= c.window_start && animationProgress <= c.window_end)
+            {
+                active_attack_.queued_action = c.next_index;
+                break;
+            }
+        }
+        return;
+    }
 
     const uint32_t id = getEquippedItemId(registry);
     if (id == 0) return;
 
     const auto item = registry.find(id);
-    if(item == registry.end()) return;
+    if (item == registry.end()) return;
 
-    for(size_t i = 0; i < item->second.actions.size(); i ++)
+    for (size_t i = 0; i < item->second.actions.size(); ++i)
     {
         const ItemAction& action = item->second.actions[i];
-        if (action.type != ItemActionType::Attack || action.input != "primary")
-        {
-            continue;
-        }
+        if (!action.combo_starter || action.type != ItemActionType::Attack ||
+                action.input != "primary") continue;
 
-        const auto anim = item->second.animations.find(action.animation);
-        if (anim == item->second.animations.end() ||
-                anim->second.source.empty() || anim->second.clip.empty() ||
-                anim->second.duration <= 0.f) return;
-
-        active_attack_ = {true, id, static_cast<uint32_t>(i), 0.f, 0};
-        active_attack_duration_ = anim->second.duration;
-        changeState("primary_attack");
+        startAttack(item->second, id, i);
         return;
     }
 }

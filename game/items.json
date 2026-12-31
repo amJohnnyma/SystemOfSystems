@@ -19836,104 +19836,229 @@
             "icon_frame": 559
         },
         {
-            "iID": 562,
-            "name": "Sword",
-            "description": "A short melee weapon",
-            "category": "Weapon",
-            "max_stack": 1,
-            "can_go_hotbar": true,
-            "max_durability": 250,
-            "weight": 0.0,
-            "icon": "",
-            "world_sprite": "",
-            "world_size": [5.0, 2.0],
-            "weapon": {
-                "model": "res://game/models/Sword.glb",
-                "position_offset": [0.67, 0.17, 0.0],
-                "rotation_offset": [0.0, 90.0, 90.0],
-                "scale": 1.0
-            },
-            "animations": {
-                "primary_attack": {
-                    "source": "res://game/models/SwordCast.fbx",
-                    "clip": "mixamo_com",
-                    "duration": 3
-                }
-            },
-
-            "actions": [
-                {
-                    "type": "Attack",
-                    "input": "primary",
-                    "animation": "primary_attack",
-                    "damage": 50,
-                    "armor_piercing": 0.2,
-                    "cooldown": 1.0,
-                    "density_change": -32.0,
-                    "radius": 1.5,
-                    "hitbox_frame_count": 60,	      
-                    "hitbox": [
-                        {
-                            "angle_deg": 0.0,
-                            "frame": 34,
-                            "offset_r": [
-                                2.0,
-                                2.0
-                            ],
-                            "size": [
-                                0.75,
-                                3.0
-                            ]
-                        },
-                        {
-                            "angle_deg": 55.0,
-                            "frame": 35,
-                            "offset_r": [
-                                3.0,
-                                0.5
-                            ],
-                            "size": [
-                                0.75,
-                                3.0
-                            ]
-                        },
-                        {
-                            "angle_deg": 85.0,
-                            "frame": 36,
-                            "offset_r": [
-                                3.0,
-                                -0.25
-                            ],
-                            "size": [
-                                0.75,
-                                3.0
-                            ]
-                        },
-                        {
-                            "angle_deg": 85.0,
-                            "frame": 37,
-                            "offset_r": [
-                                3.0,
-                                -0.5
-                            ],
-                            "size": [
-                                0.75,
-                                3.0
-                            ]
-                        }
-                    ],
-
-                    "events": [
-                        {
-                            "type": "ModifyTerrain",
-                            "normalized_time" : 0.5
-                        }
-                    ]
-                }
-            ],
-            "sprite_sheet": "items",
-            "icon_frame": 559
+    "iID": 562,
+    "name": "Sword",
+    "description": "A short melee weapon",
+    "category": "Weapon",
+    "max_stack": 1,
+    "can_go_hotbar": true,
+    "max_durability": 250,
+    "weight": 0.0,
+    "icon": "",
+    "world_sprite": "",
+    "world_size": [5.0, 2.0],
+    "sprite_sheet": "items",
+    "icon_frame": 559,
+    "weapon": {
+        "model": "res://game/models/Sword.glb",
+        "position_offset": [0.6, 0.1, 0.0],
+        "rotation_offset": [0.0, 90.0, 90.0],
+        "scale": 1.0
+    },
+    "animations": {
+        "slash_1": {
+            "source": "res://game/models/StandingMeleeAttackHorizontal.fbx",
+            "clip": "mixamo_com",
+            "duration": 2.0
         },
+        "slash_2": {
+            "source": "res://game/models/StandingMeleeOverheadAttack.fbx",
+            "clip": "mixamo_com",
+            "duration": 1.0
+        }
+    },
+    "actions": [
+        {
+            "id": "slash_1",
+            "type": "Attack",
+            "input": "primary",
+            "animation": "slash_1",
+            "damage": 50,
+            "armor_piercing": 0.2,
+            "cooldown": 1.0,
+            "density_change": -32.0,
+            "radius": 1.5,
+            	"hitbox": [
+		{
+			"angle_deg": 0.0,
+			"frame": 8,
+			"offset_r": [
+				1.75,
+				2.0
+			],
+			"size": [
+				3.0,
+				0.75
+			]
+		},
+		{
+			"angle_deg": 0.0,
+			"frame": 8,
+			"offset_r": [
+				0.5,
+				1.5
+			],
+			"size": [
+				3.25,
+				0.75
+			]
+		},
+		{
+			"angle_deg": 0.0,
+			"frame": 8,
+			"offset_r": [
+				0.5,
+				1.0
+			],
+			"size": [
+				2.75,
+				0.5
+			]
+		},
+		{
+			"angle_deg": -25.0,
+			"frame": 8,
+			"offset_r": [
+				1.5,
+				2.75
+			],
+			"size": [
+				2.75,
+				1.0
+			]
+		},
+		{
+			"angle_deg": 35.0,
+			"frame": 9,
+			"offset_r": [
+				-0.5,
+				2.5
+			],
+			"size": [
+				3.5,
+				1.25
+			]
+		},
+		{
+			"angle_deg": 30.0,
+			"frame": 9,
+			"offset_r": [
+				-2.25,
+				2.5
+			],
+			"size": [
+				4.0,
+				0.75
+			]
+		},
+		{
+			"angle_deg": -35.0,
+			"frame": 9,
+			"offset_r": [
+				1.5,
+				2.75
+			],
+			"size": [
+				3.0,
+				1.0
+			]
+		}
+	],
+	"hitbox_frame_count": 20,
+            "events": [
+                { "type": "ModifyTerrain", "normalized_time": 0.5 }
+            ],
+            "combos": [
+                { "input": "primary", "next": "slash_2", "window_start": 0.5, "window_end": 1.0 }
+            ]
+        },
+        {
+            "id": "slash_2",
+            "combo_starter": false,
+            "type": "Attack",
+            "input": "primary",
+            "animation": "slash_2",
+            "damage": 65,
+            "armor_piercing": 0.2,
+            "cooldown": 1.0,
+            "hitbox_frame_count": 20,
+            	"hitbox": [
+		{
+			"angle_deg": 50.0,
+			"frame": 7,
+			"offset_r": [
+				-0.5,
+				3.25
+			],
+			"size": [
+				3.75,
+				1.0
+			]
+		},
+		{
+			"angle_deg": -25.0,
+			"frame": 7,
+			"offset_r": [
+				1.5,
+				2.25
+			],
+			"size": [
+				0.75,
+				3.25
+			]
+		},
+		{
+			"angle_deg": 0.0,
+			"frame": 7,
+			"offset_r": [
+				1.75,
+				2.25
+			],
+			"size": [
+				0.75,
+				3.25
+			]
+		},
+		{
+			"angle_deg": 15.0,
+			"frame": 8,
+			"offset_r": [
+				0.75,
+				0.75
+			],
+			"size": [
+				3.75,
+				1.0
+			]
+		},
+		{
+			"angle_deg": 70.0,
+			"frame": 8,
+			"offset_r": [
+				2.5,
+				0.5
+			],
+			"size": [
+				0.75,
+				3.25
+			]
+		},
+		{
+			"angle_deg": 45.0,
+			"frame": 8,
+			"offset_r": [
+				2.25,
+				1.0
+			],
+			"size": [
+				0.75,
+				3.25
+			]
+		}
+	]
+        }
+    ]
+},
         {
             "iID": 563,
             "name": "Katana",

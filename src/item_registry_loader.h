@@ -1,4 +1,3 @@
-
 #ifndef ITEM_REGISTRY_LOADER_H
 #define ITEM_REGISTRY_LOADER_H
 
@@ -160,6 +159,41 @@ namespace ItemRegistryLoader {
         }
     }
 
+    inline void parseCombos(const Json& src, ItemAction& action) {
+        const Json* combos = field(src, "combos");
+        if (!combos || !combos->is_array()) return;
+        for (const Json& combo_src : *combos) {
+            if (!combo_src.is_object()) continue;
+            ComboTransition c;
+            c.input = stringValue(combo_src, "input", c.input);
+            c.next_id = stringValue(combo_src, "next");
+            c.window_start = std::clamp(floatValue(combo_src, "window_start", c.window_start), 0.0f, 1.0f);
+            c.window_end = std::clamp(floatValue(combo_src, "window_end", c.window_end), c.window_start, 1.0f);
+            action.combos.push_back(std::move(c));
+        }
+    }
+
+    // Turn combo target ids into action indices. Run after all actions are
+    // parsed, so a combo can point forwards or backwards.
+    inline void resolveCombos(ItemDefinition& item) {
+        for (ItemAction& action : item.actions) {
+            for (ComboTransition& c : action.combos) {
+                for (size_t i = 0; i < item.actions.size() && i < kNoAction; ++i) {
+                    if (!c.next_id.empty() && item.actions[i].id == c.next_id) {
+                        c.next_index = static_cast<uint16_t>(i);
+                        break;
+                    }
+                }
+                if (c.next_index == kNoAction)
+                    std::cerr << "[Items] Unknown combo target '" << c.next_id
+                        << "' for item " << item.iID << "\n";
+            }
+            action.combos.erase(std::remove_if(action.combos.begin(), action.combos.end(),
+                        [](const ComboTransition& c) { return c.next_index == kNoAction; }),
+                    action.combos.end());
+        }
+    }
+
     inline void parseActions(const Json& obj, ItemDefinition& item) {
         const Json* actions = field(obj, "actions");
         if (!actions || !actions->is_array()) return;
@@ -172,6 +206,9 @@ namespace ItemRegistryLoader {
                     << "' for item " << item.iID << "\n";
                 continue;
             }
+            a.id = stringValue(src, "id");
+            a.combo_starter = boolValue(src, "combo_starter", true);
+            parseCombos(src, a);
             a.range = std::max(0.0f, floatValue(src, "range", a.range));
             a.cooldown = std::max(0.0f, floatValue(src, "cooldown", a.cooldown));
             a.animation = stringValue(src, "animation", a.animation);
@@ -271,6 +308,7 @@ namespace ItemRegistryLoader {
             item.structure_id = 0;
             parseAnimations(src, item);
             parseActions(src, item);
+            resolveCombos(item);
             if (item.category == ItemCategory::Weapon)
             {
                 const Json* weapon = field(src, "weapon");
@@ -297,7 +335,8 @@ namespace ItemRegistryLoader {
                         item.actions.begin(), item.actions.end(),
                         [&item](const ItemAction& action)
                         {
-                        if (action.type != ItemActionType::Attack ||
+                        if (!action.combo_starter ||
+                                action.type != ItemActionType::Attack ||
                                 action.input != "primary") return false;
 
                         const auto anim = item.animations.find(action.animation);
